@@ -5,19 +5,17 @@ build-backend = "uv_build"
 [project]
 name = "PyArtifactory2"
 version = "0.2.0"
-description = "Typed interactions with the Jfrog Artifactory REST API"
+description = "Modern, typed Python client for JFrog Artifactory and Access APIs."
 readme = "README.md"
 requires-python = ">=3.14,<3.16"
 authors = [
-  { name = "Ananias CARVALHO", email = "carvalhoananias@hotmail.com" },
-  { name = "Thomas GAUDIN", email = "thomas.gaudin@centraliens-lille.org" },
-  { name = "Helio Chissini de Castro", email = "heliocastro@gmail.com" },
+  { name = "JSChronicles" },
 ]
 license = "MIT"
 license-files = ["LICENSE"]
 keywords = ["artifactory"]
 classifiers = [
-  "Development Status :: 5 - Production/Stable",
+  "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
   "Intended Audience :: System Administrators",
   "License :: OSI Approved :: MIT License",
@@ -37,16 +35,16 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/JSChronicles/python-artifactory2"
 Repository = "https://github.com/JSChronicles/python-artifactory2"
-Documentation = "https://github.com/JSChronicles/python-artifactory2"
 Issues = "https://github.com/JSChronicles/python-artifactory2/issues"
+Documentation = "https://github.com/JSChronicles/python-artifactory2"
 
 [dependency-groups]
 dev = [
-  "prek>=0.5.10,<0.6.0",
-  "pytest>=9.1.1,<10.0.0",
   "pytest-cov>=7.1.0,<8.0.0",
+  "pytest>=9.1.1,<10.0.0",
   "pytest-mock>=3.15.1,<4.0.0",
   "responses>=0.25.8,<0.26.0",
+  "prek>=0.5.10,<0.6.0",
   "ruff>=0.17.4,<0.20.0",
   "ty>=0.0.99,<0.20.0",
 ]
@@ -90,19 +88,13 @@ output_format = "md"
 [tool.ruff]
 target-version = "py314"
 line-length = 120
-extend-exclude = [".agents", "*.md"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "N"]
-ignore = ["N815"]
+select = ["N", "E4", "E7", "E9", "F"]
 task-tags = ["TODO", "FIXME", "HACK"]
 
 [tool.ruff.format]
 skip-magic-trailing-comma = true
-line-ending = "lf"
-
-[tool.ruff.lint.isort]
-split-on-trailing-comma = false
 
 [[tool.ty.overrides]]
 include = ["src/pyartifactory/models/**"]
