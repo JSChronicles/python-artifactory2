@@ -16,12 +16,7 @@ PASSWORD = PasswordModel(password="test")  # noqa: S106
 
 @responses.activate
 def test_create_group_fail_if_group_already_exists(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/security/groups/{NEW_GROUP.name}", json=NEW_GROUP.model_dump(), status=200)
 
     artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_group, "get")
@@ -34,18 +29,8 @@ def test_create_group_fail_if_group_already_exists(mocker):
 @responses.activate
 def test_create_group_success(mocker):
     responses.add(responses.GET, f"{URL}/api/security/groups/{NEW_GROUP.name}", status=404)
-    responses.add(
-        responses.PUT,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=201,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
-    )
+    responses.add(responses.PUT, f"{URL}/api/security/groups/{NEW_GROUP.name}", json=NEW_GROUP.model_dump(), status=201)
+    responses.add(responses.GET, f"{URL}/api/security/groups/{NEW_GROUP.name}", json=NEW_GROUP.model_dump(), status=200)
 
     artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_group, "get")
@@ -83,12 +68,7 @@ def test_get_group_success(mocker):
 
 @responses.activate
 def test_list_group_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups",
-        json=[NEW_GROUP.model_dump()],
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/security/groups", json=[NEW_GROUP.model_dump()], status=200)
 
     artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_group, "list")
@@ -111,18 +91,10 @@ def test_update_group_fail_if_group_not_found(mocker):
 
 @responses.activate
 def test_update_group_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/security/groups/{NEW_GROUP.name}", json=NEW_GROUP.model_dump(), status=200)
 
     responses.add(
-        responses.POST,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
+        responses.POST, f"{URL}/api/security/groups/{NEW_GROUP.name}", json=NEW_GROUP.model_dump(), status=200
     )
     artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_group, "get")
@@ -147,12 +119,7 @@ def test_delete_group_fail_if_group_not_found(mocker):
 
 @responses.activate
 def test_delete_group_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/security/groups/{NEW_GROUP.name}", json=NEW_GROUP.model_dump(), status=200)
 
     responses.add(responses.DELETE, f"{URL}/api/security/groups/{NEW_GROUP.name}", status=204)
     artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))

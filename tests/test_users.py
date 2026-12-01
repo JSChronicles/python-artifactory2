@@ -19,12 +19,7 @@ NEW_USER = NewUser(name="test_user", password="test", email="test.test@test.com"
 
 @responses.activate
 def test_create_user_fail_if_user_already_exists(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/users/{USER.name}",
-        json=USER.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/security/users/{USER.name}", json=USER.model_dump(), status=200)
 
     artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_user, "get")
@@ -37,18 +32,8 @@ def test_create_user_fail_if_user_already_exists(mocker):
 @responses.activate
 def test_create_user_success(mocker):
     responses.add(responses.GET, f"{URL}/api/security/users/{USER.name}", status=404)
-    responses.add(
-        responses.PUT,
-        f"{URL}/api/security/users/{USER.name}",
-        json=USER.model_dump(),
-        status=201,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/users/{USER.name}",
-        json=USER.model_dump(),
-        status=200,
-    )
+    responses.add(responses.PUT, f"{URL}/api/security/users/{USER.name}", json=USER.model_dump(), status=201)
+    responses.add(responses.GET, f"{URL}/api/security/users/{USER.name}", json=USER.model_dump(), status=200)
 
     artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_user, "get")
@@ -70,12 +55,7 @@ def test_get_user_error_not_found():
 
 @responses.activate
 def test_get_user_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/users/{USER.name}",
-        json=USER.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/security/users/{USER.name}", json=USER.model_dump(), status=200)
 
     artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_user, "get")
@@ -88,10 +68,7 @@ def test_get_user_success(mocker):
 @responses.activate
 def test_list_user_success(mocker):
     responses.add(
-        responses.GET,
-        f"{URL}/api/security/users",
-        json=[json.loads(SIMPLE_USER.model_dump_json())],
-        status=200,
+        responses.GET, f"{URL}/api/security/users", json=[json.loads(SIMPLE_USER.model_dump_json())], status=200
     )
 
     artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
@@ -115,19 +92,9 @@ def test_update_user_fail_if_user_not_found(mocker):
 
 @responses.activate
 def test_update_user_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/users/{USER_TO_UPDATE.name}",
-        json=USER.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/security/users/{USER_TO_UPDATE.name}", json=USER.model_dump(), status=200)
 
-    responses.add(
-        responses.POST,
-        f"{URL}/api/security/users/{USER_TO_UPDATE.name}",
-        json=USER.model_dump(),
-        status=200,
-    )
+    responses.add(responses.POST, f"{URL}/api/security/users/{USER_TO_UPDATE.name}", json=USER.model_dump(), status=200)
     artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_user, "get")
     artifactory_user.update(USER_TO_UPDATE)
@@ -151,12 +118,7 @@ def test_delete_user_fail_if_user_not_found(mocker):
 
 @responses.activate
 def test_delete_user_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/users/{NEW_USER.name}",
-        json=USER.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/security/users/{NEW_USER.name}", json=USER.model_dump(), status=200)
 
     responses.add(responses.DELETE, f"{URL}/api/security/users/{NEW_USER.name}", status=204)
     artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))

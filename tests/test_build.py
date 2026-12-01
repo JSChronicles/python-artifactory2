@@ -55,12 +55,7 @@ NOT_FOUND_EXCEPTION_BODY = requests.exceptions.HTTPError(response=NOT_FOUND_HTTP
 
 @responses.activate
 def test_get_build_numbers_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/build/build_name",
-        json=BUILD_RUNS.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/build/build_name", json=BUILD_RUNS.model_dump(), status=200)
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_build, "get_build_runs")
@@ -72,12 +67,7 @@ def test_get_build_numbers_success(mocker):
 
 @responses.activate
 def test_get_build_numbers_error(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/build/non_build",
-        body=NOT_FOUND_EXCEPTION_BODY,
-        status=404,
-    )
+    responses.add(responses.GET, f"{URL}/api/build/non_build", body=NOT_FOUND_EXCEPTION_BODY, status=404)
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_build, "get_build_runs")
     with pytest.raises(BuildNotFoundError):
@@ -86,12 +76,7 @@ def test_get_build_numbers_error(mocker):
 
 @responses.activate
 def test_get_build_info_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/build/build_name/abc",
-        json=BUILD_INFO.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/build/build_name/abc", json=BUILD_INFO.model_dump(), status=200)
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_build, "get_build_info")
@@ -129,10 +114,7 @@ def test_get_build_info_errors(mocker, build_num, properties_input, expected_que
 @responses.activate
 @pytest.mark.parametrize(
     "error_model_dump,raised_exc",
-    [
-        (BUILD_NOT_FOUND_ERROR.model_dump(), BuildNotFoundError),
-        (BUILD_GENERIC_ERROR.model_dump(), ArtifactoryError),
-    ],
+    [(BUILD_NOT_FOUND_ERROR.model_dump(), BuildNotFoundError), (BUILD_GENERIC_ERROR.model_dump(), ArtifactoryError)],
 )
 def test_get_build_info_response_error(mocker, error_model_dump, raised_exc):
     responses.add(responses.GET, f"{URL}/api/build/build_name/123", body=NOT_FOUND_EXCEPTION_BODY, status=200)
@@ -145,18 +127,10 @@ def test_get_build_info_response_error(mocker, error_model_dump, raised_exc):
 
 @responses.activate
 def test_promote_build_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/build/build_proj/build_number",
-        json=BUILD_INFO.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/build/build_proj/build_number", json=BUILD_INFO.model_dump(), status=200)
     _promotion_request = BUILD_PROMOTION_REQUEST.model_dump()
     responses.add(
-        responses.POST,
-        f"{URL}/api/build/promote/build_proj/build_number",
-        json=_promotion_request,
-        status=200,
+        responses.POST, f"{URL}/api/build/promote/build_proj/build_number", json=_promotion_request, status=200
     )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
@@ -169,12 +143,7 @@ def test_promote_build_success(mocker):
 
 @responses.activate
 def test_promote_build_errors(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/build/build_name/build_123",
-        body=NOT_FOUND_EXCEPTION_BODY,
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/build/build_name/build_123", body=NOT_FOUND_EXCEPTION_BODY, status=200)
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_build, "promote_build")
@@ -194,12 +163,7 @@ def test_promote_build_error_not_exist(mocker):
 
 @responses.activate
 def test_list_build(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/build",
-        json=BUILD_LIST_RESPONSE.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/build", json=BUILD_LIST_RESPONSE.model_dump(), status=200)
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_build, "list")
@@ -220,10 +184,7 @@ def test_delete_buildnumbers_success(mocker):
         )
 
     responses.add(
-        responses.POST,
-        f"{URL}/api/build/delete",
-        json=BUILD_DELETE_BUILDNUMBERS_REQUEST.model_dump(),
-        status=200,
+        responses.POST, f"{URL}/api/build/delete", json=BUILD_DELETE_BUILDNUMBERS_REQUEST.model_dump(), status=200
     )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))

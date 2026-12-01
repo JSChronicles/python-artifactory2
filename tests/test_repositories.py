@@ -34,14 +34,10 @@ UPDATED_VIRTUAL_REPOSITORY_RESPONSE = VirtualRepositoryResponse(key="test_virtua
 REMOTE_REPOSITORY = RemoteRepository(key="test_remote_repository", url="http://test-url.com")
 REMOTE_REPOSITORY_RESPONSE = RemoteRepositoryResponse(key="test_remote_repository", url="http://test-url.com")
 UPDATED_REMOTE_REPOSITORY = RemoteRepository(
-    key="test_remote_repository",
-    url="http://test-url.com",
-    description="updated",
+    key="test_remote_repository", url="http://test-url.com", description="updated"
 )
 UPDATED_REMOTE_REPOSITORY_RESPONSE = RemoteRepositoryResponse(
-    key="test_remote_repository",
-    url="http://test-url.com",
-    description="updated",
+    key="test_remote_repository", url="http://test-url.com", description="updated"
 )
 
 FEDERATED_REPOSITORY = FederatedRepository(
@@ -69,9 +65,7 @@ UPDATED_FEDERATED_REPOSITORY_RESPONSE = FederatedRepositoryResponse(
 
 
 @responses.activate
-def test_create_local_repository_fail_if_repository_already_exists(
-    mocker,
-):
+def test_create_local_repository_fail_if_repository_already_exists(mocker):
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}",
@@ -88,9 +82,7 @@ def test_create_local_repository_fail_if_repository_already_exists(
 
 
 @responses.activate
-def test_create_virtual_repository_fail_if_repository_already_exists(
-    mocker,
-):
+def test_create_virtual_repository_fail_if_repository_already_exists(mocker):
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}",
@@ -107,9 +99,7 @@ def test_create_virtual_repository_fail_if_repository_already_exists(
 
 
 @responses.activate
-def test_create_remote_repository_fail_if_repository_already_exists(
-    mocker,
-):
+def test_create_remote_repository_fail_if_repository_already_exists(mocker):
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}",
@@ -126,9 +116,7 @@ def test_create_remote_repository_fail_if_repository_already_exists(
 
 
 @responses.activate
-def test_create_federated_repository_fail_if_repository_already_exists(
-    mocker,
-):
+def test_create_federated_repository_fail_if_repository_already_exists(mocker):
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{FEDERATED_REPOSITORY.key}",
@@ -309,12 +297,7 @@ def test_get_federated_repository_success():
 
 @responses.activate
 def test_list_repositories_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/repositories",
-        json=[SIMPLE_REPOSITORY.model_dump()],
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/repositories", json=[SIMPLE_REPOSITORY.model_dump()], status=200)
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory_repo, "list")
@@ -379,11 +362,7 @@ def test_update_local_repository_success(mocker):
         status=200,
     )
 
-    responses.add(
-        responses.POST,
-        f"{URL}/api/repositories/{UPDATED_LOCAL_REPOSITORY.key}",
-        status=200,
-    )
+    responses.add(responses.POST, f"{URL}/api/repositories/{UPDATED_LOCAL_REPOSITORY.key}", status=200)
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{UPDATED_LOCAL_REPOSITORY.key}",
@@ -407,11 +386,7 @@ def test_update_virtual_repository_success():
         status=200,
     )
 
-    responses.add(
-        responses.POST,
-        f"{URL}/api/repositories/{UPDATED_VIRTUAL_REPOSITORY.key}",
-        status=200,
-    )
+    responses.add(responses.POST, f"{URL}/api/repositories/{UPDATED_VIRTUAL_REPOSITORY.key}", status=200)
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{UPDATED_VIRTUAL_REPOSITORY.key}",
@@ -432,11 +407,7 @@ def test_update_remote_repository_success():
         status=200,
     )
 
-    responses.add(
-        responses.POST,
-        f"{URL}/api/repositories/{UPDATED_REMOTE_REPOSITORY.key}",
-        status=200,
-    )
+    responses.add(responses.POST, f"{URL}/api/repositories/{UPDATED_REMOTE_REPOSITORY.key}", status=200)
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{UPDATED_REMOTE_REPOSITORY.key}",
@@ -457,11 +428,7 @@ def test_update_federated_repository_success():
         status=200,
     )
 
-    responses.add(
-        responses.POST,
-        f"{URL}/api/repositories/{UPDATED_FEDERATED_REPOSITORY.key}",
-        status=200,
-    )
+    responses.add(responses.POST, f"{URL}/api/repositories/{UPDATED_FEDERATED_REPOSITORY.key}", status=200)
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{UPDATED_FEDERATED_REPOSITORY.key}",

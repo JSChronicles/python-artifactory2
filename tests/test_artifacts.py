@@ -27,8 +27,7 @@ ARTIFACT_SHORT_PATH = "/file.txt"
 NX_ARTIFACT_PATH = f"{ARTIFACT_REPO}/nx_file.txt"
 LOCAL_FILE_LOCATION = "tests/test_artifacts.py"
 ARTIFACT_ONE_PROPERTY = ArtifactPropertiesResponse(
-    uri=f"{URL}/api/storage/{ARTIFACT_PATH}",
-    properties={"prop1": ["value"]},
+    uri=f"{URL}/api/storage/{ARTIFACT_PATH}", properties={"prop1": ["value"]}
 )
 ARTIFACT_MULTIPLE_PROPERTIES = ArtifactPropertiesResponse(
     uri=f"{URL}/api/storage/{ARTIFACT_PATH}",
@@ -45,19 +44,14 @@ FOLDER_INFO_RESPONSE = {
     "lastModified": "2019-06-06T13:19:14.514Z",
     "modifiedBy": "userX",
     "lastUpdated": "2019-06-06T13:19:14.514Z",
-    "children": [
-        {"uri": "/child1", "folder": "true"},
-        {"uri": "/child2", "folder": "false"},
-    ],
+    "children": [{"uri": "/child1", "folder": "true"}, {"uri": "/child2", "folder": "false"}],
 }
 FOLDER_INFO = ArtifactFolderInfoResponse(**FOLDER_INFO_RESPONSE)
 
 CHILD1_FOLDER_INFO_RESPONSE = FOLDER_INFO_RESPONSE.copy()
 CHILD1_FOLDER_INFO_RESPONSE["uri"] = f"{URL}/api/storage/{ARTIFACT_REPO}/child1"
 CHILD1_FOLDER_INFO_RESPONSE["path"] = "/child1"
-CHILD1_FOLDER_INFO_RESPONSE["children"] = [
-    {"uri": "/grandchild", "folder": "false"},
-]
+CHILD1_FOLDER_INFO_RESPONSE["children"] = [{"uri": "/grandchild", "folder": "false"}]
 CHILD1_FOLDER_INFO = ArtifactFolderInfoResponse(**CHILD1_FOLDER_INFO_RESPONSE)
 
 FILE_INFO_RESPONSE = {
@@ -99,12 +93,7 @@ LIST_ARTIFACTS_RESPONSE = {
     "uri": f"{URL}/api/storage/{ARTIFACT_REPO}",
     "created": "2019-06-06T13:19:14.514Z",
     "files": [
-        {
-            "uri": "/archived",
-            "size": -1,
-            "lastModified": "2019-06-06T13:19:14.514Z",
-            "folder": True,
-        },
+        {"uri": "/archived", "size": -1, "lastModified": "2019-06-06T13:19:14.514Z", "folder": True},
         {
             "uri": "/doc.txt",
             "size": 253207,
@@ -124,11 +113,7 @@ LIST_ARTIFACTS_RESPONSE = {
 LIST_ARTIFACTS = ArtifactListResponse(**LIST_ARTIFACTS_RESPONSE)
 
 ARTIFACT_STATS = ArtifactStatsResponse(
-    uri="my_uri",
-    downloadCount=0,
-    lastDownloaded=0,
-    remoteDownloadCount=0,
-    remoteLastDownloaded=0,
+    uri="my_uri", downloadCount=0, lastDownloaded=0, remoteDownloadCount=0, remoteLastDownloaded=0
 )
 
 CURRENT_FOLDER = Path(__file__).parent
@@ -136,12 +121,7 @@ CURRENT_FOLDER = Path(__file__).parent
 
 @responses.activate
 def test_get_artifact_folder_info_success():
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_REPO}",
-        status=200,
-        json=FOLDER_INFO_RESPONSE,
-    )
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_REPO}", status=200, json=FOLDER_INFO_RESPONSE)
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     artifact = artifactory.info(ARTIFACT_REPO)
 
@@ -150,12 +130,7 @@ def test_get_artifact_folder_info_success():
 
 @responses.activate
 def test_get_artifact_file_info_success():
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_PATH}",
-        status=200,
-        json=FILE_INFO_RESPONSE,
-    )
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}", status=200, json=FILE_INFO_RESPONSE)
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     artifact = artifactory.info(ARTIFACT_PATH)
     assert artifact.model_dump() == FILE_INFO.model_dump()
@@ -165,12 +140,7 @@ def test_get_artifact_file_info_success():
 def test_deploy_artifact_success(mocker):
     responses.add(responses.PUT, f"{URL}/{ARTIFACT_PATH}", status=200)
 
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_PATH}",
-        json=FILE_INFO_RESPONSE,
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}", json=FILE_INFO_RESPONSE, status=200)
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory, "info")
     artifact = artifactory.deploy(Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH))
@@ -182,12 +152,7 @@ def test_deploy_artifact_success(mocker):
 @responses.activate
 def test_download_artifact_success(tmp_path):
     artifact_name = ARTIFACT_PATH.split("/")[1]
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_PATH}",
-        status=200,
-        json=FILE_INFO_RESPONSE,
-    )
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}", status=200, json=FILE_INFO_RESPONSE)
     responses.add(responses.GET, f"{URL}/{ARTIFACT_PATH}", json=artifact_name, status=200)
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
@@ -200,12 +165,7 @@ def test_download_artifact_success(tmp_path):
 @responses.activate
 def test_stream_artifact_success():
     artifact_name = ARTIFACT_PATH.split("/")[1]
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_PATH}",
-        status=200,
-        json=FILE_INFO_RESPONSE,
-    )
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}", status=200, json=FILE_INFO_RESPONSE)
     responses.add(responses.GET, f"{URL}/{ARTIFACT_PATH}", json=artifact_name, status=200)
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
@@ -219,42 +179,20 @@ def test_stream_artifact_success():
 
 
 @pytest.mark.parametrize(
-    "requested_path",
-    [ARTIFACT_REPO, f"{ARTIFACT_REPO}/", f"/{ARTIFACT_REPO}", f"/{ARTIFACT_REPO}/"],
+    "requested_path", [ARTIFACT_REPO, f"{ARTIFACT_REPO}/", f"/{ARTIFACT_REPO}", f"/{ARTIFACT_REPO}/"]
 )
 @responses.activate
 def test_download_folder_success(tmp_path, requested_path):
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_REPO}", status=200, json=FOLDER_INFO_RESPONSE)
     responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_REPO}",
-        status=200,
-        json=FOLDER_INFO_RESPONSE,
+        responses.GET, f"{URL}/api/storage/{ARTIFACT_REPO}/child1", status=200, json=CHILD1_FOLDER_INFO_RESPONSE
     )
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_REPO}/child2", status=200, json=CHILD2_INFO_RESPONSE)
     responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_REPO}/child1",
-        status=200,
-        json=CHILD1_FOLDER_INFO_RESPONSE,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_REPO}/child2",
-        status=200,
-        json=CHILD2_INFO_RESPONSE,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_REPO}/child1/grandchild",
-        status=200,
-        json=GRANDCHILD_INFO_RESPONSE,
+        responses.GET, f"{URL}/api/storage/{ARTIFACT_REPO}/child1/grandchild", status=200, json=GRANDCHILD_INFO_RESPONSE
     )
     responses.add(responses.GET, f"{URL}/{ARTIFACT_REPO}", json="/", status=200)
-    responses.add(
-        responses.GET,
-        f"{URL}/{ARTIFACT_REPO}/child1/grandchild",
-        json="/child1/grandchild",
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/{ARTIFACT_REPO}/child1/grandchild", json="/child1/grandchild", status=200)
     responses.add(responses.GET, f"{URL}/{ARTIFACT_REPO}/child2", json="/child2", status=200)
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
@@ -370,10 +308,7 @@ def test_get_list_of_artifacts_not_found_error():
 @responses.activate
 def test_get_artifact_stats_success():
     responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_PATH}?stats",
-        json=ARTIFACT_STATS.model_dump(),
-        status=200,
+        responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}?stats", json=ARTIFACT_STATS.model_dump(), status=200
     )
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
@@ -383,17 +318,8 @@ def test_get_artifact_stats_success():
 
 @responses.activate
 def test_copy_artifact_success():
-    responses.add(
-        responses.POST,
-        f"{URL}/api/copy/{ARTIFACT_PATH}?to={ARTIFACT_NEW_PATH}&dry=0",
-        status=200,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_NEW_PATH}",
-        status=200,
-        json=FILE_INFO_RESPONSE,
-    )
+    responses.add(responses.POST, f"{URL}/api/copy/{ARTIFACT_PATH}?to={ARTIFACT_NEW_PATH}&dry=0", status=200)
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_NEW_PATH}", status=200, json=FILE_INFO_RESPONSE)
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     artifact_copied = artifactory.copy(ARTIFACT_PATH, ARTIFACT_NEW_PATH)
@@ -402,17 +328,8 @@ def test_copy_artifact_success():
 
 @responses.activate
 def test_move_artifact_success():
-    responses.add(
-        responses.POST,
-        f"{URL}/api/move/{ARTIFACT_PATH}?to={ARTIFACT_NEW_PATH}&dry=0",
-        status=200,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_NEW_PATH}",
-        status=200,
-        json=FILE_INFO_RESPONSE,
-    )
+    responses.add(responses.POST, f"{URL}/api/move/{ARTIFACT_PATH}?to={ARTIFACT_NEW_PATH}&dry=0", status=200)
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_NEW_PATH}", status=200, json=FILE_INFO_RESPONSE)
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     artifact_moved = artifactory.move(ARTIFACT_PATH, ARTIFACT_NEW_PATH)
@@ -455,17 +372,8 @@ def test_deploy_artifact_with_properties_success():
     for k, v in ARTIFACT_ONE_PROPERTY.properties.items():
         values_str = ",".join(v)
         properties_param_str += f"{k}={values_str};"
-    responses.add(
-        responses.PUT,
-        f"{URL}/{ARTIFACT_PATH};{properties_param_str.rstrip(';')}",
-        status=200,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_PATH}",
-        json=FILE_INFO_RESPONSE,
-        status=200,
-    )
+    responses.add(responses.PUT, f"{URL}/{ARTIFACT_PATH};{properties_param_str.rstrip(';')}", status=200)
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}", json=FILE_INFO_RESPONSE, status=200)
     responses.add(
         responses.GET,
         f"{URL}/api/storage/{ARTIFACT_PATH}?properties=prop1",
@@ -488,17 +396,8 @@ def test_deploy_artifact_with_multiple_properties_success():
     properties_param_str = ";".join(
         f"{k}={value}" for k, values in ARTIFACT_MULTIPLE_PROPERTIES.properties.items() for value in values
     )
-    responses.add(
-        responses.PUT,
-        f"{URL}/{ARTIFACT_PATH};{properties_param_str.rstrip(';')}",
-        status=200,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_PATH}",
-        json=FILE_INFO_RESPONSE,
-        status=200,
-    )
+    responses.add(responses.PUT, f"{URL}/{ARTIFACT_PATH};{properties_param_str.rstrip(';')}", status=200)
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}", json=FILE_INFO_RESPONSE, status=200)
     responses.add(
         responses.GET,
         f"{URL}/api/storage/{ARTIFACT_PATH}?properties=prop1,prop2",
@@ -537,9 +436,7 @@ def test_set_property_fail_artifact_not_found():
 def test_set_property_fail_bad_value():
     properties_param_str = urllib.parse.quote_plus(f"{BAD_PROPERTY_NAME}={BAD_PROPERTY_VALUE}")
     responses.add(
-        responses.PUT,
-        f"{URL}/api/storage/{ARTIFACT_PATH}?recursive=1&properties={properties_param_str}",
-        status=400,
+        responses.PUT, f"{URL}/api/storage/{ARTIFACT_PATH}?recursive=1&properties={properties_param_str}", status=400
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(BadPropertiesError):
@@ -591,8 +488,7 @@ def test_update_property_fail_bad_value():
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(ArtifactoryError):
         update_properties_response = artifactory.update_properties(
-            ARTIFACT_PATH,
-            {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]},
+            ARTIFACT_PATH, {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]}
         )
         assert update_properties_response is None
 
@@ -625,11 +521,7 @@ def test_update_property_fail_bad_value():
 )
 def test_checksum_defined_file(file_path: Path, expected_sha1: str, expected_md5: str, expected_sha256: str):
     result = Checksums.generate(file_path)
-    expected = Checksums(
-        sha1=expected_sha1,
-        md5=expected_md5,
-        sha256=expected_sha256,
-    )
+    expected = Checksums(sha1=expected_sha1, md5=expected_md5, sha256=expected_sha256)
     assert result == expected
 
 
@@ -685,12 +577,7 @@ def test_get_hasher_type_error_thrown():
 def test_deploy_artifact_with_checksum_success(mocker):
     responses.add(responses.PUT, f"{URL}/{ARTIFACT_PATH}", status=200)
 
-    responses.add(
-        responses.GET,
-        f"{URL}/api/storage/{ARTIFACT_PATH}",
-        json=FILE_INFO_RESPONSE,
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}", json=FILE_INFO_RESPONSE, status=200)
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     mocker.spy(artifactory, "info")
     artifact = artifactory.deploy(Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH), checksum_enabled=True)

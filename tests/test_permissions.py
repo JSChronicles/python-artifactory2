@@ -17,11 +17,8 @@ PERMISSION = Permission(
     **{
         "name": "test_permission",
         "repositories": ["test_repository"],
-        "principals": {
-            "users": {"test_user": ["r", "w", "n", "d"]},
-            "groups": {"developers": ["r"]},
-        },
-    },
+        "principals": {"users": {"test_user": ["r", "w", "n", "d"]}, "groups": {"developers": ["r"]}},
+    }
 )
 PERMISSIONV2 = PermissionV2(
     **{
@@ -41,37 +38,23 @@ PERMISSIONV2 = PermissionV2(
             "repositories": ["artifactory-build-info"],
             "actions": {
                 "users": {"bob": ["read", "manage"], "alice": ["write"]},
-                "groups": {
-                    "dev-leads": ["manage", "read", "write", "annotate", "delete"],
-                    "readers": ["read"],
-                },
+                "groups": {"dev-leads": ["manage", "read", "write", "annotate", "delete"], "readers": ["read"]},
             },
         },
         "releaseBundle": {
             "include-patterns": ["**"],
             "exclude-patterns": [],
             "repositories": ["release-bundles"],
-            "actions": {
-                "users": {"user_name": ["read", "write"]},
-                "groups": {"group_name": ["read", "write"]},
-            },
+            "actions": {"users": {"user_name": ["read", "write"]}, "groups": {"group_name": ["read", "write"]}},
         },
-    },
+    }
 )
 
 
-@pytest.mark.parametrize(
-    "api_version,permission,api_uri",
-    [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)],
-)
+@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
 def test_create_permission_fail_if_group_already_exists(mocker, api_version, permission, api_uri):
-    responses.add(
-        responses.GET,
-        f"{URL}/{api_uri}/{permission.name}",
-        json=permission.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=200)
 
     artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
     mocker.spy(artifactory_permission, "get")
@@ -80,25 +63,12 @@ def test_create_permission_fail_if_group_already_exists(mocker, api_version, per
     artifactory_permission.get.assert_called_once_with(permission.name)
 
 
-@pytest.mark.parametrize(
-    "api_version,permission,api_uri",
-    [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)],
-)
+@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
 def test_create_permission_success(mocker, api_version, permission, api_uri):
     responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", status=404)
-    responses.add(
-        responses.PUT,
-        f"{URL}/{api_uri}/{permission.name}",
-        json=permission.model_dump(),
-        status=201,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/{api_uri}/{permission.name}",
-        json=permission.model_dump(),
-        status=200,
-    )
+    responses.add(responses.PUT, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=201)
+    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=200)
 
     artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
     mocker.spy(artifactory_permission, "get")
@@ -109,10 +79,7 @@ def test_create_permission_success(mocker, api_version, permission, api_uri):
     assert artifactory_permission.get.call_count == 2
 
 
-@pytest.mark.parametrize(
-    "api_version,permission,api_uri",
-    [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)],
-)
+@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
 def test_get_permission_error_not_found(api_version, permission, api_uri):
     responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", status=404)
@@ -122,18 +89,10 @@ def test_get_permission_error_not_found(api_version, permission, api_uri):
         artifactory_permission.get(permission.name)
 
 
-@pytest.mark.parametrize(
-    "api_version,permission,api_uri",
-    [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)],
-)
+@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
 def test_get_permission_success(mocker, api_version, permission, api_uri):
-    responses.add(
-        responses.GET,
-        f"{URL}/{api_uri}/{permission.name}",
-        json=permission.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=200)
 
     artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
     mocker.spy(artifactory_permission, "get")
@@ -146,12 +105,7 @@ def test_get_permission_success(mocker, api_version, permission, api_uri):
 @pytest.mark.parametrize("api_version,api_uri", [(1, API_URI), (2, API_URI_V2)])
 @responses.activate
 def test_list_group_success(mocker, api_version, api_uri):
-    responses.add(
-        responses.GET,
-        f"{URL}/{api_uri}",
-        json=[SIMPLE_PERMISSION.model_dump()],
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/{api_uri}", json=[SIMPLE_PERMISSION.model_dump()], status=200)
 
     artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
     mocker.spy(artifactory_permission, "list")
@@ -160,10 +114,7 @@ def test_list_group_success(mocker, api_version, api_uri):
     assert permission_list == [SIMPLE_PERMISSION]
 
 
-@pytest.mark.parametrize(
-    "api_version,permission,api_uri",
-    [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)],
-)
+@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
 def test_delete_permission_fail_if_group_not_found(mocker, api_version, permission, api_uri):
     responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", status=404)
@@ -177,24 +128,12 @@ def test_delete_permission_fail_if_group_not_found(mocker, api_version, permissi
     artifactory_permission.get.assert_called_once_with(permission.name)
 
 
-@pytest.mark.parametrize(
-    "api_version,permission,api_uri",
-    [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)],
-)
+@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
 def test_delete_group_success(mocker, api_version, permission, api_uri):
-    responses.add(
-        responses.GET,
-        f"{URL}/{api_uri}/{permission.name}",
-        json=permission.model_dump(),
-        status=200,
-    )
+    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=200)
 
-    responses.add(
-        responses.DELETE,
-        f"{URL}/{api_uri}/{permission.name}",
-        status=204,
-    )
+    responses.add(responses.DELETE, f"{URL}/{api_uri}/{permission.name}", status=204)
     artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
     mocker.spy(artifactory_permission, "get")
     artifactory_permission.delete(permission.name)
