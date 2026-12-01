@@ -1,13 +1,43 @@
 # PyArtifactory2
 
-[![Python Tests](https://github.com/JSChronicles/python-artifactory2/actions/workflows/pytest.yaml/badge.svg)](https://github.com/JSChronicles/python-artifactory2/actions/workflows/pytest.yaml)
-[![PyPI version](https://badge.fury.io/py/pyartifactory2.svg)](https://badge.fury.io/py/pyartifactory2)
-![Code style: Ruff](https://img.shields.io/badge/code%20style-Ruff-d7ff64.svg)
+<a name="readme-top"></a>
+
+<!-- PROJECT SHIELDS -->
+[![pytest][pytest-badge]][pytest-url]
+[![ruff][ruff-badge]][ruff-url]
+[![prek][prek-badge]][prek-url]
+
+<!-- PROJECT LOGO -->
+<br />
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/python-artifactory2-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="images/python-artifactory2-logo-light.png">
+    <img src="images/python-artifactory2-logo-light.png" alt="python-artifactory2 logo" width="236">
+  </picture>
+
+  <h3 align="center">README</h3>
+
+  <p align="center">
+    <a href="https://github.com/JSChronicles/python-artifactory2"><strong>Explore the docs</strong></a>
+    <br />
+    <a href="https://github.com/JSChronicles/python-artifactory2/issues/new?labels=Bug%2CNeeds+Triage&projects=&template=bug.yaml&title=%5BBUG%5D+%3Ctitle%3E">Report Bug</a>
+    |
+    <a href="https://github.com/JSChronicles/python-artifactory2/issues/new?labels=enhancement%2Cfeature+request&projects=&template=feature.yaml&title=%5BFEATURE%5D%3A+">Request Feature</a>
+  </p>
+</div>
 
 
 `PyArtifactory2` is a Python library to access the [Artifactory REST API](https://www.jfrog.com/confluence/display/RTF/Artifactory+REST+API). The distribution is installed as `pyartifactory2` and imported as `pyartifactory`.
 
 This library enables you to manage Artifactory resources such as users, groups, permissions, repositories, artifacts and access tokens in your applications. It uses modern Python 3.14+ type hints.
+
+> [!NOTE]
+> PyArtifactory2 continues the work started by
+> [`python-artifactory`](https://github.com/anancarv/python-artifactory). I am
+> grateful to its maintainers and contributors for the foundation they built.
+> This independently maintained successor uses a new package and repository name
+> so it can provide a modern, typed API and make deliberate breaking improvements.
 
 <!-- toc -->
 
@@ -641,3 +671,13 @@ build_diffs: BuildDiffResponse = art.builds.diff("<build_name>", "<build_number>
 
 ### Contributing
 Please read the [Development - Contributing](./CONTRIBUTING.md) guidelines.
+
+
+<!-- MARKDOWN LINKS & IMAGES -->
+[pytest-badge]:https://github.com/JSChronicles/python-artifactory2/actions/workflows/pytest.yaml/badge.svg?branch=main
+[pytest-url]:https://github.com/JSChronicles/python-artifactory2/actions/workflows/pytest.yaml
+[ruff-badge]:https://github.com/JSChronicles/python-artifactory2/actions/workflows/ruff.yaml/badge.svg?branch=main
+[ruff-url]:https://github.com/JSChronicles/python-artifactory2/actions/workflows/ruff.yaml
+
+[prek-badge]:https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/j178/prek/master/docs/assets/badge-v0.json
+[prek-url]:https://github.com/j178/prek
