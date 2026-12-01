@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 from typing import Union
 
-import requests
 from requests import Response
 
 from pyartifactory.exception import ArtifactoryError, BuildNotFoundError
@@ -38,7 +37,7 @@ class ArtifactoryBuild(ArtifactoryObject):
         try:
             response = self._get(f"api/{self._uri}/{build_name}")
             __LOGGER__.debug(f"Build runs for {build_name} successfully retrieved")
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             self._raise_exception(error)
 
         return BuildRuns(**response.json())
@@ -56,7 +55,7 @@ class ArtifactoryBuild(ArtifactoryObject):
         try:
             response = self._get(f"api/{self._uri}/{build_name}/{build_number}{properties.to_query_string()}")
             __LOGGER__.debug(f"Build {build_name}/{build_number} information successfully retrieved")
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             self._raise_exception(error)
 
         return BuildInfo(**response.json())
@@ -72,7 +71,7 @@ class ArtifactoryBuild(ArtifactoryObject):
                 __LOGGER__.debug(
                     f"Build {create_build_request.number} in {create_build_request.name} successfully created"
                 )
-            except requests.exceptions.HTTPError as error:
+            except ArtifactoryError as error:
                 self._raise_exception(error)
         else:
             __LOGGER__.error(f"Build {create_build_request.number} in {create_build_request.name} already exists")
@@ -89,7 +88,7 @@ class ArtifactoryBuild(ArtifactoryObject):
         """
         try:
             self._get(f"api/{self._uri}/{build_name}/{build_number}")
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             self._raise_exception(error)
         else:
             try:
@@ -100,7 +99,7 @@ class ArtifactoryBuild(ArtifactoryObject):
                     f"Build {build_number} in {build_name} promoted from "
                     f"{promotion_request.sourceRepo} to {promotion_request.targetRepo}"
                 )
-            except requests.exceptions.HTTPError as error:
+            except ArtifactoryError as error:
                 self._raise_exception(error)
 
         return BuildPromotionResult(**response.json())
@@ -131,7 +130,7 @@ class ArtifactoryBuild(ArtifactoryObject):
                 __LOGGER__.debug(f"Builds {build_numbers} deleted from {delete_build.buildName}")
             else:
                 __LOGGER__.debug(f"Deleted all builds of {delete_build.buildName}")
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             self._raise_exception(error)
 
     def build_rename(self, build_name: str, new_build_name: str) -> None:
@@ -142,13 +141,13 @@ class ArtifactoryBuild(ArtifactoryObject):
         """
         try:
             self._get(f"api/{self._uri}/{build_name}")
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             self._raise_exception(error)
         else:
             try:
                 self._post(f"api/{self._uri}/rename/{build_name}?to={new_build_name}")
                 __LOGGER__.debug(f"Build {build_name} successfully renamed to {new_build_name}")
-            except requests.exceptions.HTTPError as error:
+            except ArtifactoryError as error:
                 self._raise_exception(error)
 
     def build_diff(self, build_name: str, build_number: str, older_build_number: str) -> BuildDiffResponse:
@@ -161,17 +160,17 @@ class ArtifactoryBuild(ArtifactoryObject):
         try:
             response = self._get(f"api/{self._uri}/{build_name}/{build_number}?diff={older_build_number}")
             __LOGGER__.debug(f"Build diff successfully retrieved between {build_number} and {older_build_number}")
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             self._raise_exception(error)
 
         return BuildDiffResponse(**response.json())
 
-    def _raise_exception(self, error: requests.exceptions.HTTPError):
+    def _raise_exception(self, error: ArtifactoryError) -> None:
         http_response: Union[Response, None] = error.response
         if isinstance(http_response, Response):
             _http_error = BuildError(**http_response.json())
             if http_response.status_code == 404:
-                raise BuildNotFoundError(_http_error.to_error_message()) from error
-            raise ArtifactoryError(_http_error.to_error_message()) from error
+                raise BuildNotFoundError(_http_error.to_error_message(), response=http_response) from error
+            raise ArtifactoryError(_http_error.to_error_message(), response=http_response) from error
         else:
-            raise ArtifactoryError.from_http_error(error) from error
+            raise error

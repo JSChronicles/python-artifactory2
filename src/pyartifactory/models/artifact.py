@@ -142,3 +142,16 @@ class ArtifactStatsResponse(BaseModel):
 
 
 ArtifactInfoResponse = Union[ArtifactFolderInfoResponse, ArtifactFileInfoResponse]
+
+
+class CopyMoveMessage(BaseModel):
+    """Models one server message from a copy or move operation."""
+
+    level: str
+    message: str
+
+
+class CopyMoveResult(BaseModel):
+    """Models the server result from a copy or move operation."""
+
+    messages: list[CopyMoveMessage]

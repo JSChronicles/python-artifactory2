@@ -8,7 +8,7 @@ from requests import Session
 
 from pyartifactory import Artifactory, ArtifactoryArtifact
 from pyartifactory.models import AuthModel
-from pyartifactory.objects.object import ArtifactoryObject
+from pyartifactory.objects.object import ArtifactoryObject, BearerAuth
 
 URL = "http://localhost:8080/artifactory"
 AUTH = ("user", "password_or_apiKey")
@@ -34,15 +34,12 @@ def test_bearer_auth_preserves_caller_headers() -> None:
     artifactory._get("/api/system/version", headers=headers)
 
     assert headers == {"X-Request-ID": "request-id"}
-    session.request.assert_called_once_with(
-        method="GET",
-        url=f"{URL}/api/system/version",
-        auth=None,
-        headers={"X-Request-ID": "request-id", "Authorization": "Bearer secret"},
-        verify=True,
-        cert=None,
-        timeout=None,
-    )
+    request_arguments = session.request.call_args.kwargs
+    assert request_arguments["method"] == "GET"
+    assert request_arguments["url"] == f"{URL}/api/system/version"
+    assert request_arguments["headers"] == {"X-Request-ID": "request-id"}
+    assert isinstance(request_arguments["auth"], BearerAuth)
+    assert request_arguments["auth"].token == "secret"
     response.raise_for_status.assert_called_once_with()
 
 
@@ -59,6 +56,7 @@ def test_artifactory_reuses_injected_session() -> None:
             artifactory.artifacts,
             artifactory.permissions,
             artifactory.builds,
+            artifactory.search,
         )
         assert all(namespace.session is session for namespace in namespaces)
 
@@ -90,3 +88,13 @@ def test_artifactory_rejects_unknown_permission_api_version() -> None:
     """Reject unsupported permission API versions during initialization."""
     with pytest.raises(ValidationError):
         Artifactory(url=URL, api_version=3)
+
+
+def test_access_route_uses_derived_platform_url() -> None:
+    """Route Access calls outside the Artifactory service context."""
+    session = MagicMock(spec=Session)
+    client = ArtifactoryObject(AuthModel(url=URL), session)
+
+    client._get("access/api/v2/users")
+
+    assert session.request.call_args.kwargs["url"] == "http://localhost:8080/access/api/v2/users"

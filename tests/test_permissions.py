@@ -4,121 +4,87 @@ import pytest
 import responses
 
 from pyartifactory import ArtifactoryPermission
-from pyartifactory.exception import PermissionAlreadyExistsError, PermissionNotFoundError
-from pyartifactory.models.auth import AuthModel
-from pyartifactory.models.permission import Permission, PermissionV2, SimplePermission
+from pyartifactory.exception import ArtifactoryError, PermissionAlreadyExistsError, PermissionNotFoundError
+from pyartifactory.models import (
+    AuthModel,
+    PermissionAction,
+    PermissionActions,
+    PermissionResource,
+    PermissionResources,
+    PermissionTarget,
+    PermissionV2,
+    SimplePermission,
+)
 
 URL = "http://localhost:8080/artifactory"
+ACCESS_URL = "http://localhost:8080/access/api/v2/permissions"
 AUTH = ("user", "password_or_apiKey")
-API_URI = "api/security/permissions"
-API_URI_V2 = "api/v2/security/permissions"
-SIMPLE_PERMISSION = SimplePermission(name="test_permission", uri="someuri")
-PERMISSION = Permission(
-    **{
-        "name": "test_permission",
-        "repositories": ["test_repository"],
-        "principals": {"users": {"test_user": ["r", "w", "n", "d"]}, "groups": {"developers": ["r"]}},
-    }
+PERMISSION = PermissionV2(
+    name="test_permission",
+    resources=PermissionResources(
+        artifact=PermissionResource(
+            actions=PermissionActions(users={"test_user": [PermissionAction.read, PermissionAction.write]}),
+            targets={"test_repository": PermissionTarget()},
+        )
+    ),
 )
-PERMISSIONV2 = PermissionV2(
-    **{
-        "name": "test_permission",
-        "repo": {
-            "include-patterns": ["**"],
-            "exclude-patterns": [],
-            "repositories": ["test_repository"],
-            "actions": {
-                "users": {"test_user": ["read", "annotate", "write", "delete"]},
-                "groups": {"developers": ["read", "annotate", "write", "delete"]},
-            },
-        },
-        "build": {
-            "include-patterns": [""],
-            "exclude-patterns": [""],
-            "repositories": ["artifactory-build-info"],
-            "actions": {
-                "users": {"bob": ["read", "manage"], "alice": ["write"]},
-                "groups": {"dev-leads": ["manage", "read", "write", "annotate", "delete"], "readers": ["read"]},
-            },
-        },
-        "releaseBundle": {
-            "include-patterns": ["**"],
-            "exclude-patterns": [],
-            "repositories": ["release-bundles"],
-            "actions": {"users": {"user_name": ["read", "write"]}, "groups": {"group_name": ["read", "write"]}},
-        },
-    }
-)
+PERMISSION_PAYLOAD = PERMISSION.model_dump(mode="json", exclude_none=True)
 
 
-@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
-def test_create_permission_fail_if_group_already_exists(api_version, permission, api_uri):
-    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=200)
+def test_create_permission_reports_conflict() -> None:
+    responses.add(responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409)
 
-    artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
     with pytest.raises(PermissionAlreadyExistsError):
-        artifactory_permission.create(permission)
+        ArtifactoryPermission(AuthModel(url=URL, auth=AUTH)).create(PERMISSION)
 
 
-@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
-def test_create_permission_success(api_version, permission, api_uri):
-    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", status=404)
-    responses.add(responses.PUT, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=201)
-    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=200)
+def test_create_and_get_permission_success() -> None:
+    responses.add(responses.POST, ACCESS_URL, json=PERMISSION_PAYLOAD, status=201)
+    responses.add(responses.GET, f"{ACCESS_URL}/{PERMISSION.name}", json=PERMISSION_PAYLOAD, status=200)
+    client = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH))
 
-    artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
-    mocked_permission = artifactory_permission.create(permission)
-    assert mocked_permission.model_dump() == permission.model_dump()
+    assert client.create(PERMISSION) == PERMISSION
+    assert client.get(PERMISSION.name) == PERMISSION
 
 
-@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
-def test_get_permission_error_not_found(api_version, permission, api_uri):
-    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", status=404)
+def test_get_permission_not_found() -> None:
+    responses.add(responses.GET, f"{ACCESS_URL}/missing", status=404)
 
-    artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
     with pytest.raises(PermissionNotFoundError):
-        artifactory_permission.get(permission.name)
+        ArtifactoryPermission(AuthModel(url=URL, auth=AUTH)).get("missing")
 
 
-@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
-def test_get_permission_success(api_version, permission, api_uri):
-    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=200)
+def test_list_permissions_success() -> None:
+    item = {"name": PERMISSION.name, "uri": f"/access/api/v2/permissions/{PERMISSION.name}"}
+    responses.add(responses.GET, ACCESS_URL, json={"permissions": [item], "cursor": ""}, status=200)
 
-    artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
-    mocked_permission = artifactory_permission.get(permission.name)
+    permissions = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH)).list()
 
-    assert mocked_permission.model_dump() == permission.model_dump()
+    assert permissions == [SimplePermission.model_validate(item)]
 
 
-@pytest.mark.parametrize("api_version,api_uri", [(1, API_URI), (2, API_URI_V2)])
 @responses.activate
-def test_list_group_success(api_version, api_uri):
-    responses.add(responses.GET, f"{URL}/{api_uri}", json=[SIMPLE_PERMISSION.model_dump()], status=200)
+def test_update_permission_preserves_server_error() -> None:
+    responses.add(
+        responses.PUT,
+        f"{ACCESS_URL}/{PERMISSION.name}",
+        json={"errors": [{"status": 400, "message": "useful server detail"}]},
+        status=400,
+    )
 
-    artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
-    permission_list = artifactory_permission.list()
-    assert permission_list == [SIMPLE_PERMISSION]
+    with pytest.raises(ArtifactoryError, match="useful server detail"):
+        ArtifactoryPermission(AuthModel(url=URL, auth=AUTH)).update(PERMISSION)
 
 
-@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
 @responses.activate
-def test_delete_permission_fail_if_group_not_found(api_version, permission, api_uri):
-    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", status=404)
+def test_update_and_delete_permission_success() -> None:
+    responses.add(responses.PUT, f"{ACCESS_URL}/{PERMISSION.name}", json=PERMISSION_PAYLOAD, status=200)
+    responses.add(responses.DELETE, f"{ACCESS_URL}/{PERMISSION.name}", status=204)
+    client = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH))
 
-    artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
-    with pytest.raises(PermissionNotFoundError):
-        artifactory_permission.delete(permission.name)
-
-
-@pytest.mark.parametrize("api_version,permission,api_uri", [(1, PERMISSION, API_URI), (2, PERMISSIONV2, API_URI_V2)])
-@responses.activate
-def test_delete_group_success(api_version, permission, api_uri):
-    responses.add(responses.GET, f"{URL}/{api_uri}/{permission.name}", json=permission.model_dump(), status=200)
-
-    responses.add(responses.DELETE, f"{URL}/{api_uri}/{permission.name}", status=204)
-    artifactory_permission = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH, api_version=api_version))
-    artifactory_permission.delete(permission.name)
+    assert client.update(PERMISSION) == PERMISSION
+    client.delete(PERMISSION.name)

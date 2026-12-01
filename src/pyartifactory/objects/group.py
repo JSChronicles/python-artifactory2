@@ -1,105 +1,88 @@
+"""Client for the JFrog Access groups API v2."""
+
 from __future__ import annotations
 
 import builtins
 import logging
 
-from requests import HTTPError, Response
-
 from pyartifactory.exception import ArtifactoryError, GroupAlreadyExistsError, GroupNotFoundError
-from pyartifactory.models.group import Group
+from pyartifactory.models.group import Group, SimpleGroup
 from pyartifactory.objects.object import ArtifactoryObject
 
 __LOGGER__ = logging.getLogger(__name__)
 
 
 class ArtifactoryGroup(ArtifactoryObject):
-    """Manage Artifactory groups."""
+    """Manage JFrog Access groups."""
 
-    _uri = "security/groups"
+    _uri = "access/api/v2/groups"
 
     def create(self, group: Group) -> Group:
-        """Create an Artifactory group.
-
-        Args:
-            group: Group configuration to create.
-
-        Returns:
-            The created group returned by Artifactory.
-
-        Raises:
-            GroupAlreadyExistsError: If a group with the same name already exists.
-        """
-        group_name = group.name
+        """Create an Access group."""
         try:
-            self.get(group_name)
-            __LOGGER__.error(f"Group {group_name} already exists")
-            raise GroupAlreadyExistsError(f"Group {group_name} already exists")
-        except GroupNotFoundError:
-            self._put(f"api/{self._uri}/{group_name}", json=group.model_dump())
-            __LOGGER__.debug(f"Group {group_name} successfully created")
-            return self.get(group.name)
+            response = self._post(self._uri, json=group.model_dump(by_alias=True, exclude_none=True))
+        except ArtifactoryError as error:
+            if error.status_code == 409:
+                raise GroupAlreadyExistsError(f"Group {group.name} already exists", response=error.response) from error
+            raise
+        __LOGGER__.debug(f"Group {group.name} successfully created")
+        return Group.model_validate(response.json())
 
     def get(self, name: str) -> Group:
-        """Retrieve an Artifactory group and its users.
-
-        Args:
-            name: Name of the group to retrieve.
-
-        Returns:
-            The requested group.
-
-        Raises:
-            GroupNotFoundError: If the group does not exist.
-            ArtifactoryError: If Artifactory returns another HTTP error.
-        """
+        """Retrieve an Access group and its members."""
         try:
-            response = self._get(f"api/{self._uri}/{name}", params={"includeUsers": True})
-            __LOGGER__.debug(f"Group {name} found")
-            return Group(**response.json())
-        except HTTPError as error:
-            http_response: Response | None = error.response
-            if isinstance(http_response, Response) and http_response.status_code in (404, 400):
-                __LOGGER__.debug(f"Group {name} does not exist")
-                raise GroupNotFoundError(f"Group {name} does not exist")
-            raise ArtifactoryError.from_http_error(error) from error
+            response = self._get(f"{self._uri}/{name}")
+        except ArtifactoryError as error:
+            if error.status_code == 404:
+                raise GroupNotFoundError(f"Group {name} does not exist", response=error.response) from error
+            raise
+        __LOGGER__.debug(f"Group {name} found")
+        return Group.model_validate(response.json())
 
-    def list(self) -> builtins.list[Group]:
-        """List all Artifactory groups.
-
-        Returns:
-            The available groups.
-        """
-        response = self._get(f"api/{self._uri}")
+    def list(self) -> builtins.list[SimpleGroup]:
+        """List all Access groups, following cursor pagination."""
+        groups: list[SimpleGroup] = []
+        cursor: str | None = None
+        while True:
+            params: dict[str, str | int] = {"limit": 1000}
+            if cursor:
+                params["cursor"] = cursor
+            response_data = self._get(self._uri, params=params).json()
+            groups.extend(SimpleGroup.model_validate(group) for group in response_data.get("groups", []))
+            cursor = response_data.get("cursor")
+            if not cursor:
+                break
         __LOGGER__.debug("List all groups successful")
-        return [Group(**group) for group in response.json()]
+        return groups
 
     def update(self, group: Group) -> Group:
-        """Update an existing Artifactory group.
-
-        Args:
-            group: Updated group configuration.
-
-        Returns:
-            The updated group returned by Artifactory.
-
-        Raises:
-            GroupNotFoundError: If the group does not exist.
-        """
+        """Partially update an Access group and optionally replace its members."""
         group_name = group.name
-        self.get(group_name)
-        self._post(f"api/{self._uri}/{group_name}", json=group.model_dump())
+        current = self.get(group_name)
+        data = group.model_dump(
+            by_alias=True, exclude={"name", "userNames", "realm"}, exclude_none=True, exclude_unset=True
+        )
+        if data:
+            self._patch(f"{self._uri}/{group_name}", json=data)
+        if group.userNames is not None:
+            current_members = set(current.userNames or [])
+            requested_members = set(group.userNames)
+            self._patch(
+                f"{self._uri}/{group_name}/members",
+                json={
+                    "add": sorted(requested_members - current_members),
+                    "remove": sorted(current_members - requested_members),
+                },
+            )
         __LOGGER__.debug(f"Group {group_name} successfully updated")
         return self.get(group_name)
 
     def delete(self, name: str) -> None:
-        """Delete an Artifactory group.
-
-        Args:
-            name: Name of the group to delete.
-
-        Raises:
-            GroupNotFoundError: If the group does not exist.
-        """
-        self.get(name)
-        self._delete(f"api/{self._uri}/{name}")
+        """Delete an Access group."""
+        try:
+            self._delete(f"{self._uri}/{name}")
+        except ArtifactoryError as error:
+            if error.status_code == 404:
+                raise GroupNotFoundError(f"Group {name} does not exist", response=error.response) from error
+            raise
         __LOGGER__.debug(f"Group {name} successfully deleted")

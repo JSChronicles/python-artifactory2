@@ -14,6 +14,7 @@ from pyartifactory.objects.build import ArtifactoryBuild
 from pyartifactory.objects.group import ArtifactoryGroup
 from pyartifactory.objects.permission import ArtifactoryPermission
 from pyartifactory.objects.repository import ArtifactoryRepository
+from pyartifactory.objects.search import ArtifactorySearch
 from pyartifactory.objects.security import ArtifactorySecurity
 from pyartifactory.objects.user import ArtifactoryUser
 
@@ -27,6 +28,7 @@ __all__ = [
     "ArtifactorySecurity",
     "ArtifactoryUser",
     "ArtifactoryBuild",
+    "ArtifactorySearch",
 ]
 
 with contextlib.suppress(PackageNotFoundError):

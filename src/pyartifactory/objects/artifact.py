@@ -5,9 +5,8 @@ import os
 import urllib.parse
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Literal, Optional, Union, overload
 
-import requests
 from pydantic import ValidationError
 from requests import Response
 
@@ -20,6 +19,7 @@ from pyartifactory.models.artifact import (
     ArtifactPropertiesResponse,
     ArtifactStatsResponse,
     Checksums,
+    CopyMoveResult,
 )
 from pyartifactory.objects.object import ArtifactoryObject
 
@@ -69,12 +69,14 @@ class ArtifactoryArtifact(ArtifactoryObject):
             except ValidationError:
                 artifact_info = ArtifactFileInfoResponse.model_validate(response.json())
             return artifact_info
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             http_response: Union[Response, None] = error.response
             if isinstance(http_response, Response) and http_response.status_code == 404:
                 __LOGGER__.error(f"Artifact {artifact_path} does not exist")
-                raise ArtifactNotFoundError(f"Artifact {artifact_path} does not exist")
-            raise ArtifactoryError.from_http_error(error) from error
+                raise ArtifactNotFoundError(
+                    f"Artifact {artifact_path} does not exist", response=error.response
+                ) from error
+            raise
 
     def deploy(
         self,
@@ -112,15 +114,15 @@ class ArtifactoryArtifact(ArtifactoryObject):
                 headers["X-Checksum-Deploy"] = "true"
                 try:
                     self._put(route=route, headers=headers)
-                except requests.exceptions.HTTPError as error:
+                except ArtifactoryError as error:
                     if error.response is not None and error.response.status_code == 404:
                         message = (
                             f"Artifact {artifact_path} does not exist in Artifactory,"
                             f" content is expected to deploy by checksum"
                         )
                         __LOGGER__.error(message)
-                        raise ArtifactNotFoundError(message)
-                    raise ArtifactoryError.from_http_error(error) from error
+                        raise ArtifactNotFoundError(message, response=error.response) from error
+                    raise
             else:
                 headers["X-Checksum-Deploy"] = "false"
                 with local_file.open("rb") as stream:
@@ -218,12 +220,14 @@ class ArtifactoryArtifact(ArtifactoryObject):
             response = self._get(f"api/storage/{artifact_path}?list", params=params)
             artifact_list: ArtifactListResponse = ArtifactListResponse.model_validate(response.json())
             return artifact_list
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             http_response: Union[Response, None] = error.response
             if isinstance(http_response, Response) and http_response.status_code == 404:
                 __LOGGER__.error(f"Artifact {artifact_path} does not exist")
-                raise ArtifactNotFoundError(f"Artifact {artifact_path} does not exist")
-            raise ArtifactoryError.from_http_error(error) from error
+                raise ArtifactNotFoundError(
+                    f"Artifact {artifact_path} does not exist", response=error.response
+                ) from error
+            raise
 
     def _format_properties(self, properties: Dict[str, List[str]]):
         properties_param_str = ""
@@ -245,11 +249,13 @@ class ArtifactoryArtifact(ArtifactoryObject):
             response = self._get(f"api/storage/{artifact_path}", params={"properties": ",".join(properties)})
             __LOGGER__.debug(f"Properties for artifact {artifact_path} successfully retrieved")
             return ArtifactPropertiesResponse(**response.json())
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             http_response: Union[Response, None] = error.response
             if isinstance(http_response, Response) and http_response.status_code == 404:
-                raise PropertyNotFoundError(f"Properties {properties} were not found on artifact {artifact_path}")
-            raise ArtifactoryError.from_http_error(error) from error
+                raise PropertyNotFoundError(
+                    f"Properties {properties} were not found on artifact {artifact_path}", response=error.response
+                ) from error
+            raise
 
     def set_properties(
         self, artifact_path: str, properties: Dict[str, List[str]], recursive: bool = True
@@ -270,15 +276,17 @@ class ArtifactoryArtifact(ArtifactoryObject):
             )
             __LOGGER__.debug(f"Properties for artifact {artifact_path} successfully set")
             return self.properties(artifact_path)
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             http_response: Union[Response, None] = error.response
             if isinstance(http_response, Response) and http_response.status_code == 404:
                 __LOGGER__.error(f"Artifact {artifact_path} does not exist")
-                raise ArtifactNotFoundError(f"Artifact {artifact_path} does not exist")
+                raise ArtifactNotFoundError(
+                    f"Artifact {artifact_path} does not exist", response=error.response
+                ) from error
             if isinstance(http_response, Response) and http_response.status_code == 400:
                 __LOGGER__.error("A property value includes forbidden special characters")
                 raise BadPropertiesError("A property value includes forbidden special characters")
-            raise ArtifactoryError.from_http_error(error) from error
+            raise
 
     def update_properties(
         self, artifact_path: str, properties: Dict[str, List[str]], recursive: bool = True
@@ -301,12 +309,12 @@ class ArtifactoryArtifact(ArtifactoryObject):
             )
             __LOGGER__.debug(f"Properties for artifact {artifact_path} successfully updated")
             return self.properties(artifact_path)
-        except requests.exceptions.HTTPError as error:
+        except ArtifactoryError as error:
             http_response: Union[Response, None] = error.response
             if isinstance(http_response, Response) and http_response.status_code == 400:
                 __LOGGER__.error(f"Error updating properties for artifact {artifact_path}")
-                raise ArtifactoryError("Error updating artifact properties")
-            raise ArtifactoryError.from_http_error(error) from error
+                raise ArtifactoryError("Error updating artifact properties", response=error.response) from error
+            raise
 
     def stats(self, artifact_path: str) -> ArtifactStatsResponse:
         """
@@ -318,36 +326,50 @@ class ArtifactoryArtifact(ArtifactoryObject):
         __LOGGER__.debug(f"Statistics for artifact {artifact_path} successfully retrieved")
         return ArtifactStatsResponse(**response.json())
 
-    def copy(self, artifact_current_path: str, artifact_new_path: str, dryrun: bool = False) -> ArtifactInfoResponse:
-        """
-        :param artifact_current_path: Current path to file
-        :param artifact_new_path: New path to file
-        :param dryrun: Dry run
-        :return: ArtifactInfoResponse: info of the copied artifact
-        """
-        artifact_current_path = artifact_current_path.lstrip("/")
-        artifact_new_path = artifact_new_path.lstrip("/")
-        dry = 1 if dryrun else 0
+    @overload
+    def copy(
+        self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[False] = False
+    ) -> ArtifactInfoResponse: ...
 
-        self._post(f"api/copy/{artifact_current_path}?to={artifact_new_path}&dry={dry}")
-        __LOGGER__.debug(f"Artifact {artifact_current_path} successfully copied to {artifact_new_path}")
-        return self.info(artifact_new_path)
+    @overload
+    def copy(self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[True]) -> CopyMoveResult: ...
 
-    def move(self, artifact_current_path: str, artifact_new_path: str, dryrun: bool = False) -> ArtifactInfoResponse:
-        """
-        :param artifact_current_path: Current path to file
-        :param artifact_new_path: New path to file
-        :param dryrun: Dry run
-        :return: ArtifactInfoResponse: info of the moved artifact
-        """
-        artifact_current_path = artifact_current_path.lstrip("/")
-        artifact_new_path = artifact_new_path.lstrip("/")
+    def copy(
+        self, artifact_current_path: str, artifact_new_path: str, dryrun: bool = False
+    ) -> ArtifactInfoResponse | CopyMoveResult:
+        """Copy an artifact or preview the operation with a dry run."""
+        return self._copy_or_move("copy", artifact_current_path, artifact_new_path, dryrun)
 
-        dry = 1 if dryrun else 0
+    @overload
+    def move(
+        self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[False] = False
+    ) -> ArtifactInfoResponse: ...
 
-        self._post(f"api/move/{artifact_current_path}?to={artifact_new_path}&dry={dry}")
-        __LOGGER__.debug(f"Artifact {artifact_current_path} successfully moved to {artifact_new_path}")
-        return self.info(artifact_new_path)
+    @overload
+    def move(self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[True]) -> CopyMoveResult: ...
+
+    def move(
+        self, artifact_current_path: str, artifact_new_path: str, dryrun: bool = False
+    ) -> ArtifactInfoResponse | CopyMoveResult:
+        """Move an artifact or preview the operation with a dry run."""
+        return self._copy_or_move("move", artifact_current_path, artifact_new_path, dryrun)
+
+    def _copy_or_move(
+        self, operation: Literal["copy", "move"], artifact_current_path: str, artifact_new_path: str, dryrun: bool
+    ) -> ArtifactInfoResponse | CopyMoveResult:
+        """Run a copy or move operation and validate its server messages."""
+        current_path = artifact_current_path.lstrip("/")
+        new_path = artifact_new_path.lstrip("/")
+        response = self._post(f"api/{operation}/{current_path}", params={"to": f"/{new_path}", "dry": int(dryrun)})
+        result = CopyMoveResult.model_validate(response.json()) if response.content else CopyMoveResult(messages=[])
+        error_messages = [message.message for message in result.messages if message.level.upper() == "ERROR"]
+        if error_messages:
+            raise ArtifactoryError("; ".join(error_messages), response=response)
+        past_tense = "copied" if operation == "copy" else "moved"
+        __LOGGER__.debug(f"Artifact {current_path} successfully {past_tense} to {new_path}")
+        if dryrun:
+            return result
+        return self.info(new_path)
 
     def delete(self, artifact_path: str) -> None:
         """

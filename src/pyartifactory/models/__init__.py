@@ -12,6 +12,8 @@ from .artifact import (
     ArtifactInfoResponse,
     ArtifactPropertiesResponse,
     ArtifactStatsResponse,
+    CopyMoveMessage,
+    CopyMoveResult,
 )
 from .auth import AccessTokenModel, ApiKeyModel, AuthModel, PasswordModel
 from .build import (
@@ -34,7 +36,16 @@ from .build import (
     SimpleBuild,
 )
 from .group import Group, SimpleGroup
-from .permission import Permission, PermissionV2, SimplePermission
+from .permission import (
+    Permission,
+    PermissionAction,
+    PermissionActions,
+    PermissionResource,
+    PermissionResources,
+    PermissionTarget,
+    PermissionV2,
+    SimplePermission,
+)
 from .repository import (
     FederatedRepository,
     FederatedRepositoryResponse,
@@ -46,6 +57,7 @@ from .repository import (
     VirtualRepository,
     VirtualRepositoryResponse,
 )
+from .search import AqlRange, AqlResult, DependencyBuild, DependencyBuildsResult
 from .user import BaseUserModel, NewUser, SimpleUser, User, UserResponse
 
 AnyRepositoryResponse = Union[
@@ -53,7 +65,7 @@ AnyRepositoryResponse = Union[
 ]
 
 AnyRepository = Union[LocalRepository, VirtualRepository, RemoteRepository, FederatedRepository]
-AnyPermission = Union[Permission, PermissionV2]
+AnyPermission = PermissionV2
 
 __all__ = [
     "ArtifactFileInfoResponse",
@@ -61,6 +73,8 @@ __all__ = [
     "ArtifactInfoResponse",
     "ArtifactPropertiesResponse",
     "ArtifactStatsResponse",
+    "CopyMoveMessage",
+    "CopyMoveResult",
     "AccessTokenModel",
     "ApiKeyModel",
     "AuthModel",
@@ -69,6 +83,11 @@ __all__ = [
     "SimpleGroup",
     "Permission",
     "PermissionV2",
+    "PermissionAction",
+    "PermissionActions",
+    "PermissionResource",
+    "PermissionResources",
+    "PermissionTarget",
     "SimplePermission",
     "LocalRepository",
     "LocalRepositoryResponse",
@@ -104,4 +123,8 @@ __all__ = [
     "BuildDiffResponseDetail",
     "BuildDiffResponse",
     "BuildCreateRequest",
+    "AqlRange",
+    "AqlResult",
+    "DependencyBuild",
+    "DependencyBuildsResult",
 ]

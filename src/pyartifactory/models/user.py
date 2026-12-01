@@ -5,17 +5,19 @@ Definition of all user related models.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Optional
 
-from pydantic import BaseModel, EmailStr, SecretStr
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, SecretStr
 
 
 class SimpleUser(BaseModel):
     """Models a simple user."""
 
-    name: str
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str = Field(validation_alias=AliasChoices("username", "name"), serialization_alias="username")
     uri: str
-    realm: Optional[str] = None
+    realm: str | None = None
+    status: str | None = None
 
 
 class BaseUserModel(BaseModel):
@@ -24,12 +26,26 @@ class BaseUserModel(BaseModel):
     https://www.jfrog.com/confluence/display/JFROG/Security+Configuration+JSON#SecurityConfigurationJSON-application/vnd.org.jfrog.artifactory.security.User+json
     """
 
-    name: str
-    admin: Optional[bool] = False
-    profileUpdatable: Optional[bool] = True
-    disableUIAccess: Optional[bool] = False
-    internalPasswordDisabled: Optional[bool] = False
-    groups: Optional[List[str]] = None
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str = Field(validation_alias=AliasChoices("username", "name"), serialization_alias="username")
+    admin: bool | None = False
+    profileUpdatable: bool | None = Field(
+        default=True,
+        validation_alias=AliasChoices("profile_updatable", "profileUpdatable"),
+        serialization_alias="profile_updatable",
+    )
+    disableUIAccess: bool | None = Field(
+        default=False,
+        validation_alias=AliasChoices("disable_ui_access", "disableUIAccess"),
+        serialization_alias="disable_ui_access",
+    )
+    internalPasswordDisabled: bool | None = Field(
+        default=False,
+        validation_alias=AliasChoices("internal_password_disabled", "internalPasswordDisabled"),
+        serialization_alias="internal_password_disabled",
+    )
+    groups: list[str] | None = None
 
 
 class NewUser(BaseUserModel):
@@ -42,13 +58,21 @@ class NewUser(BaseUserModel):
 class User(BaseUserModel):
     """Models a user."""
 
-    email: Optional[EmailStr] = None
+    email: EmailStr | None = None
+    password: SecretStr | None = None
 
 
 class UserResponse(BaseUserModel):
     """Models a user response."""
 
     email: EmailStr
-    lastLoggedIn: Optional[datetime] = None
-    realm: Optional[str] = None
-    offlineMode: bool = False
+    lastLoggedIn: datetime | None = Field(
+        default=None,
+        validation_alias=AliasChoices("last_logged_in", "lastLoggedIn"),
+        serialization_alias="last_logged_in",
+    )
+    realm: str | None = None
+    status: str | None = None
+    effectiveAdmin: bool | None = Field(default=None, validation_alias="effective_admin")
+    passwordExpired: bool | None = Field(default=None, validation_alias="password_expired")
+    passwordLastModified: datetime | None = Field(default=None, validation_alias="password_last_modified")

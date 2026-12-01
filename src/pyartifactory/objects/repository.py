@@ -5,7 +5,7 @@ import json
 import logging
 from typing import overload
 
-from requests import HTTPError, Response
+from requests import Response
 
 from pyartifactory.exception import ArtifactoryError, RepositoryAlreadyExistsError, RepositoryNotFoundError
 from pyartifactory.models import AnyRepository, AnyRepositoryResponse
@@ -65,12 +65,14 @@ class ArtifactoryRepository(ArtifactoryObject):
             if rclass == RClassEnum.federated:
                 return FederatedRepositoryResponse.model_validate(response_data)
             raise ArtifactoryError(f"Unknown repository type found in response: {rclass}. Please report this issue.")
-        except HTTPError as error:
+        except ArtifactoryError as error:
             http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code in (404, 400):
                 __LOGGER__.debug(f"Repository {repo_name} does not exist")
-                raise RepositoryNotFoundError(f"Repository {repo_name} does not exist")
-            raise ArtifactoryError.from_http_error(error) from error
+                raise RepositoryNotFoundError(
+                    f"Repository {repo_name} does not exist", response=error.response
+                ) from error
+            raise
 
     @overload
     def create_repo(self, repo: LocalRepository) -> LocalRepositoryResponse: ...

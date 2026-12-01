@@ -1,108 +1,70 @@
-"""
-Definition of all permission models.
-"""
+"""Models for the JFrog Access permissions API v2."""
 
 from __future__ import annotations
 
 from enum import Enum
-from typing import Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
+
+
+class PermissionAction(str, Enum):
+    """Actions supported by Access permission resources."""
+
+    read = "READ"
+    annotate = "ANNOTATE"
+    write = "WRITE"
+    delete = "DELETE"
+    manage = "MANAGE"
+    distribute = "DISTRIBUTE"
+    managed_xray_metadata = "MANAGED_XRAY_METADATA"
+
+
+class PermissionActions(BaseModel):
+    """User and group action grants for a permission resource."""
+
+    users: dict[str, list[PermissionAction]] = Field(default_factory=dict)
+    groups: dict[str, list[PermissionAction]] = Field(default_factory=dict)
+
+
+class PermissionTarget(BaseModel):
+    """Patterns and attributes selecting a permission target."""
+
+    include_patterns: list[str] = Field(default_factory=lambda: ["**"])
+    exclude_patterns: list[str] = Field(default_factory=list)
+    include_attributes: dict[str, list[str]] = Field(default_factory=dict)
+    exclude_attributes: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class PermissionResource(BaseModel):
+    """Actions and targets for one permission resource type."""
+
+    actions: PermissionActions = Field(default_factory=PermissionActions)
+    targets: dict[str, PermissionTarget] = Field(default_factory=dict)
+
+
+class PermissionResources(BaseModel):
+    """Resources controlled by an Access permission."""
+
+    artifact: PermissionResource | None = None
+    build: PermissionResource | None = None
+    release_bundle: PermissionResource | None = None
+
+
+class PermissionV2(BaseModel):
+    """Models an Access API v2 permission."""
+
+    name: str
+    description: str | None = None
+    resources: PermissionResources
+    created_by: str | None = None
+    modified_by: str | None = None
 
 
 class SimplePermission(BaseModel):
-    """Models a simple permission."""
+    """Models a permission list entry."""
 
     name: str
     uri: str
 
 
-class PermissionEnum(str, Enum):
-    """Enumerates a permission."""
-
-    admin = "m"
-    delete = "d"
-    deploy = "w"
-    annotate = "n"
-    read = "r"
-    distribute = "x"
-    managedXrayMeta = "mxm"
-
-
-class PrincipalsPermission(BaseModel):
-    """Models a principals permission."""
-
-    users: Optional[Dict[str, List[PermissionEnum]]] = None
-    groups: Optional[Dict[str, List[PermissionEnum]]] = None
-
-
-class Permission(BaseModel):
-    """Models a permission."""
-
-    name: str
-    includesPattern: str = "**"
-    excludesPattern: str = ""
-    repositories: List[str]
-    principals: PrincipalsPermission
-
-
-class PermissionEnumV2(str, Enum):
-    """Enumerates a permission."""
-
-    manage = "manage"
-    delete = "delete"
-    write = "write"
-    annotate = "annotate"
-    read = "read"
-    distribute = "distribute"
-    managedXrayMeta = "managedXrayMeta"
-
-
-class PrincipalsPermissionV2(BaseModel):
-    """Models a principals permission API v2."""
-
-    users: Optional[Dict[str, List[PermissionEnumV2]]] = None
-    groups: Optional[Dict[str, List[PermissionEnumV2]]] = None
-
-
-class BasePermissionV2(BaseModel):
-    """Models the base of a permission v2 API."""
-
-    repositories: List[str]
-    actions: PrincipalsPermissionV2
-    # Note: the Jfrog API changed these parameters names in v2,
-    # from 'includesPattern' to 'include-patterns'. Because they are not
-    # valid Python identifiers we chose a camelCase name for the variable,
-    # and specify the alias Pydantic should look for when deserializing.
-    # Note that when serializing this model Pydantic will by default use the
-    # identifier name, *not* the alias, so you need to pass the parameter
-    # by_alias=True when exporting (like permission.json(by_alias=True))
-    includePatterns: List[str] = Field(["**"], alias="include-patterns")
-    excludePatterns: List[str] = Field([""], alias="exclude-patterns")
-    model_config = ConfigDict(populate_by_name=True)
-
-
-class RepoV2(BasePermissionV2):
-    """Models a repo v2 API."""
-
-
-class BuildV2(BasePermissionV2):
-    """Models a build v2 API."""
-
-    includePatterns: List[str] = Field([""], alias="include-patterns")
-    repositories: List[str] = ["artifactory-build-info"]
-
-
-class ReleaseBundleV2(BasePermissionV2):
-    """Models a releaseBundle v2 API."""
-
-    excludePatterns: List[str] = Field([], alias="exclude-patterns")
-
-
-class PermissionV2(BaseModel):
-    """Models a permission v2 API."""
-
-    name: str
-    repo: Optional[RepoV2] = None
-    build: Optional[BuildV2] = None
-    releaseBundle: Optional[ReleaseBundleV2] = None
+Permission = PermissionV2

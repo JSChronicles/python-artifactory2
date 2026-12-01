@@ -7,9 +7,28 @@ from __future__ import annotations
 from types import TracebackType
 from typing import Any, Self
 
-from requests import Response, Session
+from requests import HTTPError, PreparedRequest, Response, Session
+from requests.auth import AuthBase
 
+from pyartifactory.exception import ArtifactoryError
 from pyartifactory.models import AuthModel
+
+
+class BearerAuth(AuthBase):
+    """Attach bearer authentication as a Requests auth handler.
+
+    Using an auth handler prevents ambient netrc credentials from replacing
+    the explicitly configured bearer token.
+    """
+
+    def __init__(self, token: str) -> None:
+        """Initialize the handler with an access token."""
+        self.token = token
+
+    def __call__(self, r: PreparedRequest) -> PreparedRequest:
+        """Attach the bearer token to a prepared request."""
+        r.headers["Authorization"] = f"Bearer {self.token}"
+        return r
 
 
 class ArtifactoryObject:
@@ -30,7 +49,6 @@ class ArtifactoryObject:
             self._auth = (self._artifactory.auth[0], self._artifactory.auth[1].get_secret_value())
 
         self._access_token = self._artifactory.access_token
-        self._api_version = self._artifactory.api_version
         self._verify = self._artifactory.verify
         self._cert = self._artifactory.cert
         self._timeout = self._artifactory.timeout
@@ -86,15 +104,15 @@ class ArtifactoryObject:
         Returns:
             The HTTP response.
         """
-        if self._access_token is not None:
-            headers = dict(kwargs.get("headers") or {})
-            headers["Authorization"] = f"Bearer {self._access_token}"
-            kwargs["headers"] = headers
-            auth = None
-        else:
-            auth = self._auth
+        auth = BearerAuth(self._access_token) if self._access_token is not None else self._auth
 
-        url = f"{self._artifactory.url.rstrip('/')}/{route.lstrip('/')}"
+        normalized_route = route.lstrip("/")
+        base_url = self._artifactory.url.rstrip("/")
+        if normalized_route.startswith("access/"):
+            base_url = self._artifactory.platform_url.rstrip("/") if self._artifactory.platform_url else base_url
+            if base_url.endswith("/artifactory"):
+                base_url = base_url.removesuffix("/artifactory")
+        url = f"{base_url}/{normalized_route}"
         response = self.session.request(
             method=method.upper(),
             url=url,
@@ -105,5 +123,8 @@ class ArtifactoryObject:
             timeout=self._timeout,
         )
         if raise_for_status:
-            response.raise_for_status()
+            try:
+                response.raise_for_status()
+            except HTTPError as error:
+                raise ArtifactoryError.from_http_error(error) from error
         return response

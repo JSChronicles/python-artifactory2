@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 import pytest
 import responses
 
@@ -10,118 +8,111 @@ from pyartifactory.exception import ArtifactoryError, UserAlreadyExistsError, Us
 from pyartifactory.models import AuthModel, NewUser, SimpleUser, User, UserResponse
 
 URL = "http://localhost:8080/artifactory"
+ACCESS_URL = "http://localhost:8080/access/api/v2/users"
 AUTH = ("user", "password_or_apiKey")
-SIMPLE_USER = SimpleUser(name="test_user", uri="https://some.uri")
-USER = UserResponse(name="test_user", email="test.test@test.com")
-USER_TO_UPDATE = User(name="test_user", email="test.test2@test.com")
+USER_PAYLOAD = {
+    "username": "test_user",
+    "email": "test.test@test.com",
+    "admin": False,
+    "profile_updatable": True,
+    "disable_ui_access": False,
+    "internal_password_disabled": False,
+    "groups": ["readers"],
+    "realm": "internal",
+    "status": "enabled",
+}
+USER = UserResponse.model_validate(USER_PAYLOAD)
 NEW_USER = NewUser(name="test_user", password="test", email="test.test@test.com")  # noqa: S106
 
 
 @responses.activate
-def test_create_user_fail_if_user_already_exists():
-    responses.add(responses.GET, f"{URL}/api/security/users/{USER.name}", json=USER.model_dump(), status=200)
+def test_create_user_reports_conflict() -> None:
+    responses.add(responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409)
 
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
-    with pytest.raises(UserAlreadyExistsError):
-        artifactory_user.create(NEW_USER)
-
-
-@responses.activate
-def test_create_user_success():
-    responses.add(responses.GET, f"{URL}/api/security/users/{USER.name}", status=404)
-    responses.add(responses.PUT, f"{URL}/api/security/users/{USER.name}", json=USER.model_dump(), status=201)
-    responses.add(responses.GET, f"{URL}/api/security/users/{USER.name}", json=USER.model_dump(), status=200)
-
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
-    user = artifactory_user.create(NEW_USER)
-
-    assert user.model_dump() == USER.model_dump()
+    with pytest.raises(UserAlreadyExistsError, match="already exists"):
+        ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).create(NEW_USER)
 
 
 @responses.activate
-def test_get_user_error_not_found():
-    responses.add(responses.GET, f"{URL}/api/security/users/{USER.name}", status=404)
+def test_create_user_success() -> None:
+    responses.add(responses.POST, ACCESS_URL, json=USER_PAYLOAD, status=201)
 
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
-    with pytest.raises(UserNotFoundError):
-        artifactory_user.get(NEW_USER.name)
-
-
-@responses.activate
-def test_get_user_preserves_generic_http_error_context():
-    responses.add(
-        responses.GET, f"{URL}/api/security/users/{NEW_USER.name}", body="upstream service unavailable", status=503
-    )
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
-
-    with pytest.raises(ArtifactoryError, match="HTTP 503.*upstream service unavailable"):
-        artifactory_user.get(NEW_USER.name)
-
-
-@responses.activate
-def test_get_user_success():
-    responses.add(responses.GET, f"{URL}/api/security/users/{USER.name}", json=USER.model_dump(), status=200)
-
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
-    user = artifactory_user.get(NEW_USER.name)
+    user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).create(NEW_USER)
 
     assert user == USER
 
 
-# Disable because mock can't serialize pydantic2 HttpUrl
 @responses.activate
-def test_list_user_success():
-    responses.add(
-        responses.GET, f"{URL}/api/security/users", json=[json.loads(SIMPLE_USER.model_dump_json())], status=200
-    )
+def test_get_user_error_not_found() -> None:
+    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", status=404)
 
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
-    users = artifactory_user.list()
-
-    assert users == [SIMPLE_USER]
-
-
-@responses.activate
-def test_update_user_fail_if_user_not_found():
-    responses.add(responses.GET, f"{URL}/api/security/users/{USER_TO_UPDATE.name}", status=404)
-
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(UserNotFoundError):
-        artifactory_user.update(USER_TO_UPDATE)
+        ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).get(USER.name)
 
 
 @responses.activate
-def test_update_user_success():
-    responses.add(responses.GET, f"{URL}/api/security/users/{USER_TO_UPDATE.name}", json=USER.model_dump(), status=200)
+def test_get_user_preserves_generic_http_error_context() -> None:
+    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", body="upstream service unavailable", status=503)
 
-    responses.add(responses.POST, f"{URL}/api/security/users/{USER_TO_UPDATE.name}", json=USER.model_dump(), status=200)
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
-    updated_user = artifactory_user.update(USER_TO_UPDATE)
-
-    assert updated_user == USER
+    with pytest.raises(ArtifactoryError, match="HTTP 503.*upstream service unavailable"):
+        ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).get(USER.name)
 
 
 @responses.activate
-def test_delete_user_fail_if_user_not_found():
-    responses.add(responses.GET, f"{URL}/api/security/users/{NEW_USER.name}", status=404)
+def test_get_user_success() -> None:
+    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", json=USER_PAYLOAD, status=200)
 
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
+    assert ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).get(USER.name) == USER
+
+
+@responses.activate
+def test_list_users_follows_cursor_pagination() -> None:
+    first = {"username": "first", "uri": "/access/api/v2/users/first", "status": "enabled"}
+    second = {"username": "second", "uri": "/access/api/v2/users/second", "status": "enabled"}
+    responses.add(responses.GET, ACCESS_URL, json={"users": [first], "cursor": "first"}, status=200)
+    responses.add(responses.GET, ACCESS_URL, json={"users": [second], "cursor": ""}, status=200)
+
+    users = ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).list()
+
+    assert users == [SimpleUser.model_validate(first), SimpleUser.model_validate(second)]
+
+
+@responses.activate
+def test_update_user_and_groups_success() -> None:
+    updated_payload = {**USER_PAYLOAD, "email": "new@example.com", "groups": ["developers"]}
+    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", json=USER_PAYLOAD, status=200)
+    responses.add(responses.PATCH, f"{ACCESS_URL}/{USER.name}", json=updated_payload, status=200)
+    responses.add(responses.PATCH, f"{ACCESS_URL}/{USER.name}/groups", json=["developers"], status=200)
+    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", json=updated_payload, status=200)
+    update = User(name=USER.name, email="new@example.com", groups=["developers"])
+
+    updated_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).update(update)
+
+    assert str(updated_user.email) == "new@example.com"
+    assert updated_user.groups == ["developers"]
+
+
+@responses.activate
+def test_update_user_fail_if_user_not_found() -> None:
+    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", status=404)
+
     with pytest.raises(UserNotFoundError):
-        artifactory_user.delete(NEW_USER.name)
+        ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).update(User(name=USER.name))
 
 
 @responses.activate
-def test_delete_user_success():
-    responses.add(responses.GET, f"{URL}/api/security/users/{NEW_USER.name}", json=USER.model_dump(), status=200)
+def test_delete_user_success_and_not_found() -> None:
+    responses.add(responses.DELETE, f"{ACCESS_URL}/{USER.name}", status=204)
+    responses.add(responses.DELETE, f"{ACCESS_URL}/missing", status=404)
+    client = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
 
-    responses.add(responses.DELETE, f"{URL}/api/security/users/{NEW_USER.name}", status=204)
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
-    artifactory_user.delete(NEW_USER.name)
+    client.delete(USER.name)
+    with pytest.raises(UserNotFoundError):
+        client.delete("missing")
 
 
 @responses.activate
-def test_unlock_user_success():
-    responses.add(responses.POST, f"{URL}/api/security/unlockUsers/{NEW_USER.name}", status=200)
-    artifactory_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH))
+def test_unlock_user_success() -> None:
+    responses.add(responses.POST, f"{ACCESS_URL}/{USER.name}/unlock", status=204)
 
-    artifactory_user.unlock(NEW_USER.name)
+    ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).unlock(USER.name)

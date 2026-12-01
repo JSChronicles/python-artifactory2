@@ -6,11 +6,26 @@ from __future__ import annotations
 
 from typing import Self
 
-from requests import HTTPError
+from requests import HTTPError, Response
 
 
 class ArtifactoryError(Exception):
     """Generic Artifactory client exception."""
+
+    def __init__(self, message: str = "", *, response: Response | None = None) -> None:
+        """Initialize an Artifactory error.
+
+        Args:
+            message: Actionable error description.
+            response: Optional HTTP response that caused the failure.
+        """
+        super().__init__(message)
+        self.response = response
+
+    @property
+    def status_code(self) -> int | None:
+        """Return the HTTP status code when the error has a response."""
+        return self.response.status_code if self.response is not None else None
 
     @classmethod
     def from_http_error(cls, error: HTTPError) -> Self:
@@ -34,7 +49,7 @@ class ArtifactoryError(Exception):
             if len(response_detail) > maximum_detail_length:
                 response_detail = f"{response_detail[:maximum_detail_length]}..."
             message = f"{message}: {response_detail}"
-        return cls(message)
+        return cls(message, response=response)
 
 
 class UserAlreadyExistsError(ArtifactoryError):

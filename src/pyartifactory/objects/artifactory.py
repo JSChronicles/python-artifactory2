@@ -12,6 +12,7 @@ from pyartifactory.objects.build import ArtifactoryBuild
 from pyartifactory.objects.group import ArtifactoryGroup
 from pyartifactory.objects.permission import ArtifactoryPermission
 from pyartifactory.objects.repository import ArtifactoryRepository
+from pyartifactory.objects.search import ArtifactorySearch
 from pyartifactory.objects.security import ArtifactorySecurity
 from pyartifactory.objects.user import ArtifactoryUser
 
@@ -25,9 +26,10 @@ class Artifactory:
         auth: tuple[str, str | SecretStr] | None = None,
         verify: bool | str = True,
         cert: str | None = None,
-        api_version: Literal[1, 2] = 1,
+        api_version: Literal[1, 2] = 2,
         timeout: int | None = None,
         access_token: str | None = None,
+        platform_url: str | None = None,
         session: Session | None = None,
     ) -> None:
         """Initialize an Artifactory client.
@@ -37,10 +39,14 @@ class Artifactory:
             auth: Optional username and password or API key.
             verify: TLS verification setting passed to requests.
             cert: Optional client certificate path.
-            api_version: Permission API version, either 1 or 2.
+            api_version: Deprecated compatibility argument. Access API v2 is
+                always used for users, groups, and permissions.
             timeout: Optional request timeout in seconds.
             access_token: Optional bearer token. This takes precedence over
                 basic authentication.
+            platform_url: Optional JFrog platform URL for Access APIs. When
+                omitted, it is derived from an Artifactory URL ending in
+                ``/artifactory``.
             session: Optional requests session to reuse. An injected session is
                 owned by the caller and is not closed by this client.
         """
@@ -53,6 +59,7 @@ class Artifactory:
             url=url,
             auth=validated_auth,
             access_token=access_token,
+            platform_url=platform_url,
             verify=verify,
             cert=cert,
             api_version=api_version,
@@ -67,6 +74,7 @@ class Artifactory:
         self.artifacts = ArtifactoryArtifact(self.artifactory, self._session)
         self.permissions = ArtifactoryPermission(self.artifactory, self._session)
         self.builds = ArtifactoryBuild(self.artifactory, self._session)
+        self.search = ArtifactorySearch(self.artifactory, self._session)
 
     def __enter__(self) -> Self:
         """Return this client as a context manager."""

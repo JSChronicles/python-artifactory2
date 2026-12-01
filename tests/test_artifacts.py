@@ -316,7 +316,12 @@ def test_get_artifact_stats_success():
 
 @responses.activate
 def test_copy_artifact_success():
-    responses.add(responses.POST, f"{URL}/api/copy/{ARTIFACT_PATH}?to={ARTIFACT_NEW_PATH}&dry=0", status=200)
+    responses.add(
+        responses.POST,
+        f"{URL}/api/copy/{ARTIFACT_PATH}?to=%2F{ARTIFACT_NEW_PATH}&dry=0",
+        json={"messages": [{"level": "INFO", "message": "copied"}]},
+        status=200,
+    )
     responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_NEW_PATH}", status=200, json=FILE_INFO_RESPONSE)
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
@@ -326,12 +331,48 @@ def test_copy_artifact_success():
 
 @responses.activate
 def test_move_artifact_success():
-    responses.add(responses.POST, f"{URL}/api/move/{ARTIFACT_PATH}?to={ARTIFACT_NEW_PATH}&dry=0", status=200)
+    responses.add(
+        responses.POST,
+        f"{URL}/api/move/{ARTIFACT_PATH}?to=%2F{ARTIFACT_NEW_PATH}&dry=0",
+        json={"messages": [{"level": "INFO", "message": "moved"}]},
+        status=200,
+    )
     responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_NEW_PATH}", status=200, json=FILE_INFO_RESPONSE)
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     artifact_moved = artifactory.move(ARTIFACT_PATH, ARTIFACT_NEW_PATH)
     assert artifact_moved.model_dump() == FILE_INFO.model_dump()
+
+
+@responses.activate
+@pytest.mark.parametrize("operation", ["copy", "move"])
+def test_copy_or_move_dryrun_returns_server_result_without_reading_destination(operation):
+    responses.add(
+        responses.POST,
+        f"{URL}/api/{operation}/{ARTIFACT_PATH}?to=%2F{ARTIFACT_NEW_PATH}&dry=1",
+        json={"messages": [{"level": "INFO", "message": "dry run successful"}]},
+        status=200,
+    )
+    artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
+
+    result = getattr(artifactory, operation)(ARTIFACT_PATH, f"/{ARTIFACT_NEW_PATH}", dryrun=True)
+
+    assert result.messages[0].message == "dry run successful"
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_copy_reports_error_message_from_successful_http_response():
+    responses.add(
+        responses.POST,
+        f"{URL}/api/copy/{ARTIFACT_PATH}?to=%2F{ARTIFACT_NEW_PATH}&dry=1",
+        json={"messages": [{"level": "ERROR", "message": "target is invalid"}]},
+        status=200,
+    )
+    artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
+
+    with pytest.raises(ArtifactoryError, match="target is invalid"):
+        artifactory.copy(ARTIFACT_PATH, ARTIFACT_NEW_PATH, dryrun=True)
 
 
 @responses.activate

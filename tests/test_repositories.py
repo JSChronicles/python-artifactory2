@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import pytest
-import requests
 import responses
 
 from pyartifactory import ArtifactoryRepository
-from pyartifactory.exception import RepositoryAlreadyExistsError, RepositoryNotFoundError
+from pyartifactory.exception import ArtifactoryError, RepositoryAlreadyExistsError, RepositoryNotFoundError
 from pyartifactory.models import (
     AuthModel,
     FederatedRepository,
@@ -50,6 +49,15 @@ FEDERATED_REPOSITORY_RESPONSE = FederatedRepositoryResponse(
     url="http://test-url.com",
     members=[{"url": "member1.domain.com", "enabled": "true"}],
 )
+
+
+def test_repository_model_serializes_environments() -> None:
+    """Include project environments in repository configuration payloads."""
+    repository = LocalRepository(key="project-repository", projectKey="PROJ", environments=["DEV", "PROD"])
+
+    assert repository.model_dump()["environments"] == ["DEV", "PROD"]
+
+
 UPDATED_FEDERATED_REPOSITORY = FederatedRepository(
     key="test_federated_repository",
     url="http://test-url.com",
@@ -416,7 +424,7 @@ def test_delete_repo_fail_if_repo_not_found():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
 
-    with pytest.raises(requests.exceptions.HTTPError):
+    with pytest.raises(ArtifactoryError):
         artifactory_repo.delete(REMOTE_REPOSITORY.key)
 
 

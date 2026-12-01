@@ -150,6 +150,7 @@ class BaseRepositoryModel(BaseModel):
 
     key: str
     projectKey: Optional[str] = None
+    environments: Optional[List[str]] = None
     rclass: RClassEnum
     packageType: PackageTypeEnum = PackageTypeEnum.generic
     description: Optional[str] = None

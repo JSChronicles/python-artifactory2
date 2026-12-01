@@ -6,6 +6,7 @@ from pyartifactory import ArtifactorySecurity
 from pyartifactory.models import ApiKeyModel, AuthModel, PasswordModel
 
 URL = "http://localhost:8080/artifactory"
+PLATFORM_URL = "http://localhost:8080"
 AUTH = ("user", "password_or_apiKey")
 PASSWORD = PasswordModel(password="test_password")  # noqa: S106
 API_KEY = ApiKeyModel(apiKey="test_api_key")
@@ -75,7 +76,7 @@ def test_revoke_user_api_key():
 def test_create_access_token():
     responses.add(
         responses.POST,
-        f"{URL}/access/api/v1/tokens",
+        f"{PLATFORM_URL}/access/api/v1/tokens",
         status=200,
         json={
             "access_token": "<the access token>",
@@ -92,7 +93,7 @@ def test_create_access_token():
 
 @responses.activate
 def test_revoke_access_token_success():
-    responses.add(responses.DELETE, f"{URL}/access/api/v1/tokens/revoke", status=200)
+    responses.add(responses.DELETE, f"{PLATFORM_URL}/access/api/v1/tokens/revoke", status=200)
 
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
     result = artifactory_security.revoke_access_token(token="my-token")  # noqa: S106
@@ -101,7 +102,7 @@ def test_revoke_access_token_success():
 
 @responses.activate
 def test_revoke_access_token_fail_no_token_provided():
-    responses.add(responses.DELETE, f"{URL}/access/api/v1/tokens/revoke", status=400)
+    responses.add(responses.DELETE, f"{PLATFORM_URL}/access/api/v1/tokens/revoke", status=400)
 
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
     result = artifactory_security.revoke_access_token(token="my-token")  # noqa: S106

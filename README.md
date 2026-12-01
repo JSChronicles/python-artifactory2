@@ -25,8 +25,6 @@ This library enables you to manage Artifactory resources such as users, groups, 
     + [Security](#security)
     + [Repository](#repository)
     + [Permission](#permission)
-      - [Artifactory lower than 6.6.0](#artifactory-lower-than-660)
-      - [Artifactory 6.6.0 or higher](#artifactory-660-or-higher)
   * [Artifacts](#artifacts)
     + [Get the information about a file or folder](#get-the-information-about-a-file-or-folder)
     + [Deploy an artifact](#deploy-an-artifact)
@@ -41,6 +39,9 @@ This library enables you to manage Artifactory resources such as users, groups, 
     + [Copy artifact to a new location](#copy-artifact-to-a-new-location)
     + [Move artifact to a new location](#move-artifact-to-a-new-location)
     + [Delete an artifact](#delete-an-artifact)
+  * [Search](#search)
+    + [Artifactory Query Language](#artifactory-query-language)
+    + [Find dependency builds](#find-dependency-builds)
   * [Builds](#builds)
     + [Get a list of all builds](#get-a-list-of-all-builds)
     + [Get a list of build runs](#get-a-list-of-build-runs)
@@ -69,12 +70,18 @@ pip install pyartifactory
 
 ### Authentication
 
-Since Artifactory 6.6.0 there is version 2 of the REST API for permission management, in case you have that version or higher, you need to pass api_version=2 to the constructor when you instantiate the class.
+User, group, and permission management uses the JFrog Access API v2. The `url` argument normally points to the Artifactory service URL, while Access endpoints are resolved from the JFrog platform root automatically. Set `platform_url` explicitly when that root cannot be inferred from an Artifactory URL ending in `/artifactory`.
+
+The old `api_version` constructor argument is accepted for compatibility but no longer selects legacy endpoints. Access-token creation and revocation continue to use `/access/api/v1/tokens` because JFrog does not provide an Access v2 replacement for those operations.
 
 #### Basic authentication
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), api_version=1)
+art = Artifactory(
+    url="https://example.jfrog.io/artifactory",
+    platform_url="https://example.jfrog.io",
+    auth=("USERNAME", "PASSWORD_OR_API_KEY"),
+)
 ```
 
 #### Authentication with access token
@@ -93,14 +100,14 @@ Specify a local cert to use as client side certificate
 
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), cert="/path_to_file/server.pem", api_version=1)
+art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), cert="/path_to_file/server.pem")
 ```
 
 Specify a local cert to use as custom CA certificate
 
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), verify="/path_to_file/ca.pem", cert="/path_to_file/server.pem", api_version=1)
+art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), verify="/path_to_file/ca.pem", cert="/path_to_file/server.pem")
 ```
 
 > `verify` and `cert` configure certificates for distinct purposes. `verify` determines SSL/TLS certificate validation for the server, while `cert` supplies a client certificate for mutual authentication, as required by the server. You can use either one or both parameters as needed.
@@ -109,7 +116,7 @@ Disable host cert verification
 
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), verify=False, api_version=1)
+art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), verify=False)
 ```
 
 > `verify` can be also set as a boolean to enable/disable SSL host verification.
@@ -120,7 +127,7 @@ Use timeout option to limit connect and read timeout in case the artifactory ser
 
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), api_version=1, timeout=60)
+art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), timeout=60)
 ```
 
 > `timeout` is None by default.
@@ -252,7 +259,7 @@ from pyartifactory.models import (
 )
 
 # Create local repo
-local_repo = LocalRepository(key="test_local_repo")
+local_repo = LocalRepository(key="test_local_repo", environments=["DEV"])
 new_local_repo = art.repositories.create_repo(local_repo)
 
 # Create virtual repo
@@ -287,112 +294,43 @@ permissions = art.permissions.list()
 
 Get a single permission:
 ```python
-users = art.permissions.get("test_permission")
+permission = art.permissions.get("test_permission")
 ```
 
 Create/Update a permission:
 
-##### Artifactory lower than 6.6.0
-
 ```python
-
-from pyartifactory.models import Permission
+from pyartifactory.models import (
+    Permission,
+    PermissionAction,
+    PermissionActions,
+    PermissionResource,
+    PermissionResources,
+    PermissionTarget,
+)
 
 # Create a permission
 permission = Permission(
-    **{
-        "name": "test_permission",
-        "repositories": ["test_repository"],
-        "principals": {
-            "users": {"test_user": ["r", "w", "n", "d"]},
-            "groups": {"developers": ["r"]},
-        },
-    }
-)
-perm = art.permissions.create(permission)
-
-# Update permission
-permission.repositories = ["test_repository_2"]
-updated_permission = art.permissions.update(permission)
-```
-
-##### Artifactory 6.6.0 or higher
-```python
-from pyartifactory import Artifactory
-from pyartifactory.models import PermissionV2
-from pyartifactory.models.permission import PermissionEnumV2, PrincipalsPermissionV2, RepoV2, BuildV2, ReleaseBundleV2
-
-# To use PermissionV2, make sure to set api_version=2
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), api_version=2)
-
-# Create a permission
-permission = PermissionV2(
     name="test_permission",
-    repo=RepoV2(
-        repositories=["test_repository"],
-        actions=PrincipalsPermissionV2(
-            users={
-                "test_user": [
-                    PermissionEnumV2.read,
-                    PermissionEnumV2.annotate,
-                    PermissionEnumV2.write,
-                    PermissionEnumV2.delete,
-                ]
+    resources=PermissionResources(
+        artifact=PermissionResource(
+            actions=PermissionActions(
+                users={"test_user": [PermissionAction.read, PermissionAction.write]},
+                groups={"developers": [PermissionAction.read]},
+            ),
+            targets={
+                "test_repository": PermissionTarget(
+                    include_patterns=["**"],
+                    exclude_patterns=[],
+                )
             },
-            groups={
-                "developers": [
-                    PermissionEnumV2.read,
-                    PermissionEnumV2.annotate,
-                    PermissionEnumV2.write,
-                    PermissionEnumV2.delete,
-                ],
-            },
-        ),
-        includePatterns=["**"],
-        excludePatterns=[],
+        )
     ),
-    build=BuildV2(
-          actions=PrincipalsPermissionV2(
-              users={
-                  "test_user": [
-                      PermissionEnumV2.read,
-                      PermissionEnumV2.write,
-                  ]
-              },
-              groups={
-                  "developers": [
-                      PermissionEnumV2.read,
-                      PermissionEnumV2.write,
-                  ],
-              },
-          ),
-          includePatterns=[""],
-          excludePatterns=[""],
-      ),
-    releaseBundle=ReleaseBundleV2(
-          repositories=["release-bundles"],
-          actions=PrincipalsPermissionV2(
-              users={
-                  "test_user": [
-                      PermissionEnumV2.read,
-                  ]
-              },
-              groups={
-                  "developers": [
-                      PermissionEnumV2.read,
-                  ],
-              },
-          ),
-          includePatterns=[""],
-          excludePatterns=[""],
-      )
-  # You don't have to set all the objects repo, build and releaseBundle
-  # If you only need repo for example, you can set only the repo object
 )
 perm = art.permissions.create(permission)
 
 # Update permission
-permission.repo.repositories = ["test_repository_2"]
+permission.description = "Updated permission"
 updated_permission = art.permissions.update(permission)
 ```
 
@@ -485,22 +423,52 @@ artifact_stats = art.artifacts.stats("<ARTIFACT_PATH_IN_ARTIFACTORY>")
 ```python
 artifact = art.artifacts.copy("<CURRENT_ARTIFACT_PATH_IN_ARTIFACTORY>","<NEW_ARTIFACT_PATH_IN_ARTIFACTORY>")
 
-# If you want to run a dryRun test, you can do the following:
-# artifact = art.artifacts.copy("my-repository/current/artifact/path/file.txt","my-repository/new/artifact/path/file.txt", dryrun=True)
-# It will return properties of the newly copied artifact
+# Preview the operation without changing Artifactory.
+preview = art.artifacts.copy(
+    "my-repository/current/artifact/path/file.txt",
+    "my-repository/new/artifact/path/file.txt",
+    dryrun=True,
+)
+# preview is a CopyMoveResult containing the messages returned by Artifactory.
 ```
 
 #### Move artifact to a new location
 ```python
 artifact = art.artifacts.move("<CURRENT_ARTIFACT_PATH_IN_ARTIFACTORY>","<NEW_ARTIFACT_PATH_IN_ARTIFACTORY>")
 
-# You can also run a dryRun test with the move operation
-# It will return properties of the newly moved artifact
+# Dry runs return CopyMoveResult and do not read a nonexistent destination.
+preview = art.artifacts.move(
+    "my-repository/current/artifact/path/file.txt",
+    "my-repository/new/artifact/path/file.txt",
+    dryrun=True,
+)
 ```
 
 #### Delete an artifact
 ```python
 art.artifacts.delete("<ARTIFACT_PATH_IN_ARTIFACTORY>")
+```
+
+### Search
+
+#### Artifactory Query Language
+
+Run a raw AQL query. The result includes the returned rows and pagination range:
+
+```python
+result = art.search.aql('items.find({"repo": "libs-release-local"}).limit(100)')
+for item in result.results:
+    print(item)
+```
+
+#### Find dependency builds
+
+Find builds that use an artifact identified by its complete SHA-1 checksum:
+
+```python
+builds = art.search.dependency_builds("0123456789abcdef0123456789abcdef01234567")
+for build in builds.results:
+    print(build.uri)
 ```
 
 

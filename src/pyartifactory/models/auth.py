@@ -17,7 +17,8 @@ class AuthModel(BaseModel):
     access_token: str | None = None
     verify: bool | str = True
     cert: str | None = None
-    api_version: Literal[1, 2] = 1
+    platform_url: str | None = None
+    api_version: Literal[1, 2] = 2
     timeout: int | None = None
 
 
