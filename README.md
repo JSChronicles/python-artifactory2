@@ -17,6 +17,11 @@ This library enables you to manage Artifactory resources such as users, groups, 
   * [Authentication](#authentication)
     + [Basic authentication](#basic-authentication)
     + [Authentication with access token](#authentication-with-access-token)
+  * [Models and API objects](#models-and-api-objects)
+    + [Models hold local data](#models-hold-local-data)
+    + [API objects perform actions](#api-objects-perform-actions)
+    + [Fetch, change, and update](#fetch-change-and-update)
+    + [Choose the destination](#choose-the-destination)
   * [SSL Cert Verification Options](#ssl-cert-verification-options)
   * [Timeout option](#timeout-option)
   * [Admin objects](#admin-objects)
@@ -94,6 +99,85 @@ Note:
 * If you set both `access_token` and `auth`, the access_token authentication will be chosen
 * If you do not set any authentication method, API calls will be done without authentication (anonymous)
 
+### Models and API objects
+
+PyArtifactory deliberately separates data from network actions:
+
+| Part | Example | What it does |
+| --- | --- | --- |
+| Model | `User(...)`, `Group(...)` | Holds and validates local Python data |
+| API object | `art.users`, `art.groups` | Talks to JFrog using the configured URL and credentials |
+
+A model does not know which server or credentials to use. Changing a model only changes local memory. An API object performs the request when you call a method such as `create`, `update`, or `delete`.
+
+#### Models hold local data
+
+You can construct, inspect, and change a model without contacting Artifactory:
+
+```python
+from pyartifactory.models import User
+
+user = User(name="sam", email="sam@example.com")
+user.email = "sam.new@example.com"
+
+# Convert the local model to ordinary Python data.
+print(user.model_dump())
+```
+
+No API request has happened in this example.
+
+#### API objects perform actions
+
+The `Artifactory` client creates API objects for each resource type:
+
+```python
+art.users.create(new_user)
+art.users.update(user)
+art.users.delete("sam")
+
+art.groups.create(group)
+art.groups.update(group)
+```
+
+Here, `user` and `group` are models. `art.users` and `art.groups` are the objects that perform the network requests.
+
+#### Fetch, change, and update
+
+Fetching returns a model. You can edit it locally and explicitly decide when to send the change:
+
+```python
+user = art.users.get("sam")       # GET request; returns a UserResponse model
+user.email = "new@example.com"   # Local change only; Artifactory is unchanged
+
+updated_user = art.users.update(user)  # PATCH request; Artifactory is updated
+```
+
+The returned `updated_user` contains the server's current representation after the update.
+
+#### Choose the destination
+
+Because models do not contain a connection, you can explicitly choose which client receives the data:
+
+```python
+from pyartifactory import Artifactory
+from pyartifactory.models import NewUser
+
+production = Artifactory(
+    url="https://company.jfrog.io/artifactory",
+    access_token="production-token",
+)
+testing = Artifactory(
+    url="https://company-test.jfrog.io/artifactory",
+    access_token="testing-token",
+)
+
+new_user = NewUser(name="sam", email="sam@example.com", password="initial-password")
+testing.users.create(new_user)     # Clearly targets testing
+# production.users.create(new_user)  # The same data could target production instead
+```
+
+This is why updates use `art.users.update(user)` instead of `user.save()`: the code clearly shows both the data being sent and its destination.
+
 ### SSL Cert Verification Options
 
 Specify a local cert to use as client side certificate
@@ -156,22 +240,13 @@ Create a user:
 ```python
 from pyartifactory.models import NewUser
 
-# Create User
-user = NewUser(name="test_user", password="test_password", email="user@user.com")
-new_user = art.users.create(user)
-
-# Update user
-user.email = "test@test.com"
-updated_user = art.users.update(user)
+new_user = NewUser(name="test_user", password="test_password", email="user@user.com")
+created_user = art.users.create(new_user)
 ```
 
 Update a user:
 ```python
-from pyartifactory.models import User
-
 user = art.users.get("test_user")
-
-# Update user
 user.email = "test@test.com"
 updated_user = art.users.update(user)
 ```

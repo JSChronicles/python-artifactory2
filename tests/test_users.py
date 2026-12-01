@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 import responses
 
@@ -84,12 +86,17 @@ def test_update_user_and_groups_success() -> None:
     responses.add(responses.PATCH, f"{ACCESS_URL}/{USER.name}", json=updated_payload, status=200)
     responses.add(responses.PATCH, f"{ACCESS_URL}/{USER.name}/groups", json=["developers"], status=200)
     responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", json=updated_payload, status=200)
-    update = User(name=USER.name, email="new@example.com", groups=["developers"])
+    update = USER.model_copy(deep=True)
+    update.email = "new@example.com"
+    update.groups = ["developers"]
 
     updated_user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).update(update)
 
     assert str(updated_user.email) == "new@example.com"
     assert updated_user.groups == ["developers"]
+    request_data = json.loads(responses.calls[1].request.body)
+    assert "realm" not in request_data
+    assert "status" not in request_data
 
 
 @responses.activate

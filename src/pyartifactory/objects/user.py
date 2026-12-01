@@ -57,13 +57,28 @@ class ArtifactoryUser(ArtifactoryObject):
         __LOGGER__.debug("List all users successful")
         return users
 
-    def update(self, user: User) -> UserResponse:
+    def update(self, user: User | UserResponse) -> UserResponse:
         """Partially update an Access user and optionally replace its groups."""
         username = user.name
         current = self.get(username)
-        data = user.model_dump(by_alias=True, exclude={"name", "groups"}, exclude_none=True, exclude_unset=True)
-        if user.password is not None:
-            data["password"] = user.password.get_secret_value()
+        data = user.model_dump(
+            by_alias=True,
+            exclude={
+                "name",
+                "groups",
+                "lastLoggedIn",
+                "realm",
+                "status",
+                "effectiveAdmin",
+                "passwordExpired",
+                "passwordLastModified",
+            },
+            exclude_none=True,
+            exclude_unset=True,
+        )
+        password = getattr(user, "password", None)
+        if password is not None:
+            data["password"] = password.get_secret_value()
         if data:
             self._patch(f"{self._uri}/{username}", json=data)
         if user.groups is not None:

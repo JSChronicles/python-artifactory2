@@ -12,3 +12,4 @@ All notable changes to this project will be documented in this file.
 - Added repository environment serialization.
 - Added real copy and move dry-run results without destination lookups.
 - Preserved HTTP response context in client exceptions and protected bearer tokens from ambient netrc credentials.
+- Documented the model/client separation and supported updating a fetched user response directly.
