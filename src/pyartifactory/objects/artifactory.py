@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from types import TracebackType
-from typing import Literal, Self
+from typing import Self
 
 from pydantic import SecretStr
 from requests import Session
@@ -26,7 +26,6 @@ class Artifactory:
         auth: tuple[str, str | SecretStr] | None = None,
         verify: bool | str = True,
         cert: str | None = None,
-        api_version: Literal[1, 2] = 2,
         timeout: int | None = None,
         access_token: str | None = None,
         platform_url: str | None = None,
@@ -39,8 +38,6 @@ class Artifactory:
             auth: Optional username and password or API key.
             verify: TLS verification setting passed to requests.
             cert: Optional client certificate path.
-            api_version: Deprecated compatibility argument. Access API v2 is
-                always used for users, groups, and permissions.
             timeout: Optional request timeout in seconds.
             access_token: Optional bearer token. This takes precedence over
                 basic authentication.
@@ -62,7 +59,6 @@ class Artifactory:
             platform_url=platform_url,
             verify=verify,
             cert=cert,
-            api_version=api_version,
             timeout=timeout,
         )
         self._owns_session = session is None

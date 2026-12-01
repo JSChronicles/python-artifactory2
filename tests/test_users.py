@@ -68,6 +68,16 @@ def test_get_user_success() -> None:
 
 
 @responses.activate
+def test_get_user_encodes_username_path_segment() -> None:
+    payload = {**USER_PAYLOAD, "username": "team/user name"}
+    responses.add(responses.GET, f"{ACCESS_URL}/team%2Fuser%20name", json=payload, status=200)
+
+    user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).get("team/user name")
+
+    assert user.name == "team/user name"
+
+
+@responses.activate
 def test_list_users_follows_cursor_pagination() -> None:
     first = {"username": "first", "uri": "/access/api/v2/users/first", "status": "enabled"}
     second = {"username": "second", "uri": "/access/api/v2/users/second", "status": "enabled"}

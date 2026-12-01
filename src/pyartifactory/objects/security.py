@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import logging
 
+from requests import Response
+
 from pyartifactory.exception import InvalidTokenDataError
 from pyartifactory.models.auth import AccessTokenModel, ApiKeyModel, PasswordModel
 from pyartifactory.objects.object import ArtifactoryObject
+from pyartifactory.utils import quote_path_segment
 
 __LOGGER__ = logging.getLogger(__name__)
 
@@ -47,7 +50,21 @@ class ArtifactorySecurity(ArtifactoryObject):
         response = self._post(f"access/api/v1/{self._tokens_uri}", data=payload, raise_for_status=False)
         if response.ok:
             return AccessTokenModel(**response.json())
-        raise InvalidTokenDataError(response.json().get("error_description", "Unknown error"))
+        raise InvalidTokenDataError(self._token_error_message(response), response=response)
+
+    @staticmethod
+    def _token_error_message(response: Response) -> str:
+        """Extract a token error without hiding non-JSON server responses."""
+        try:
+            response_data = response.json()
+        except ValueError:
+            response_data = None
+        if isinstance(response_data, dict):
+            description = response_data.get("error_description")
+            if isinstance(description, str) and description.strip():
+                return description
+        response_text = " ".join(response.text.split())
+        return response_text[:500] if response_text else f"Token request failed with HTTP {response.status_code}"
 
     def revoke_access_token(self, token: str) -> bool:
         """Revoke an Artifactory access token.
@@ -110,5 +127,5 @@ class ArtifactorySecurity(ArtifactoryObject):
         Args:
             name: Name of the user whose API key should be revoked.
         """
-        self._delete(f"api/{self._uri}/apiKey/{name}")
+        self._delete(f"api/{self._uri}/apiKey/{quote_path_segment(name)}")
         __LOGGER__.debug(f"API key for user {name} successfully revoked")

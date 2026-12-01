@@ -50,8 +50,18 @@ jobs:
           uv run --isolated --no-project --python 3.14 --with "${wheels[0]}" \
             python -c "import pyartifactory; print(pyartifactory.__version__)"
 
-      # - name: Smoke test (source distribution)
-      #   run: uv run --isolated --no-project --with dist/*.tar.gz tests/smoke_test.py
+      - name: Smoke test source distribution
+        shell: bash
+        run: |
+          shopt -s nullglob
+          source_distributions=(dist/*.tar.gz)
+          if (( ${#source_distributions[@]} != 1 )); then
+            echo "::error::expected exactly one source distribution in dist, found ${#source_distributions[@]}"
+            exit 1
+          fi
+
+          uv run --isolated --no-project --python 3.14 --with "${source_distributions[0]}" \
+            python -c "import pyartifactory; print(pyartifactory.__version__)"
 
       - name: Publish
         run: uv publish

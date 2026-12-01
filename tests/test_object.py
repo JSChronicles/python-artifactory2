@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-import pytest
-from pydantic import ValidationError
 from requests import Session
 
 from pyartifactory import Artifactory, ArtifactoryArtifact
@@ -82,12 +80,6 @@ def test_artifactory_accepts_plain_text_basic_auth() -> None:
     assert artifactory.artifactory.auth[0] == "user"
     assert artifactory.artifactory.auth[1].get_secret_value() == "password_or_apiKey"
     artifactory.close()
-
-
-def test_artifactory_rejects_unknown_permission_api_version() -> None:
-    """Reject unsupported permission API versions during initialization."""
-    with pytest.raises(ValidationError):
-        Artifactory(url=URL, api_version=3)
 
 
 def test_access_route_uses_derived_platform_url() -> None:

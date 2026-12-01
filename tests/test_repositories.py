@@ -83,7 +83,7 @@ def test_create_local_repository_fail_if_repository_already_exists():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryAlreadyExistsError):
-        artifactory_repo.create_repo(LOCAL_REPOSITORY)
+        artifactory_repo.create(LOCAL_REPOSITORY)
 
 
 @responses.activate
@@ -97,7 +97,7 @@ def test_create_virtual_repository_fail_if_repository_already_exists():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryAlreadyExistsError):
-        artifactory_repo.create_repo(VIRTUAL_REPOSITORY)
+        artifactory_repo.create(VIRTUAL_REPOSITORY)
 
 
 @responses.activate
@@ -111,7 +111,7 @@ def test_create_remote_repository_fail_if_repository_already_exists():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryAlreadyExistsError):
-        artifactory_repo.create_repo(REMOTE_REPOSITORY)
+        artifactory_repo.create(REMOTE_REPOSITORY)
 
 
 @responses.activate
@@ -125,7 +125,7 @@ def test_create_federated_repository_fail_if_repository_already_exists():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryAlreadyExistsError):
-        artifactory_repo.create_repo(FEDERATED_REPOSITORY)
+        artifactory_repo.create(FEDERATED_REPOSITORY)
 
 
 @responses.activate
@@ -145,7 +145,7 @@ def test_create_local_repository_success():
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    local_repo = artifactory_repo.create_repo(LOCAL_REPOSITORY)
+    local_repo = artifactory_repo.create(LOCAL_REPOSITORY)
 
     assert isinstance(local_repo, LocalRepositoryResponse)
     assert local_repo == LOCAL_REPOSITORY_RESPONSE
@@ -168,7 +168,7 @@ def test_create_virtual_repository_repo_success():
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    virtual_repo = artifactory_repo.create_repo(VIRTUAL_REPOSITORY)
+    virtual_repo = artifactory_repo.create(VIRTUAL_REPOSITORY)
 
     assert virtual_repo == VIRTUAL_REPOSITORY_RESPONSE
 
@@ -190,7 +190,7 @@ def test_create_remote_repository_success():
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    remote_repo = artifactory_repo.create_repo(REMOTE_REPOSITORY)
+    remote_repo = artifactory_repo.create(REMOTE_REPOSITORY)
 
     assert remote_repo == REMOTE_REPOSITORY_RESPONSE
 
@@ -212,7 +212,7 @@ def test_create_federated_repository_success():
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    federated_repo = artifactory_repo.create_repo(FEDERATED_REPOSITORY)
+    federated_repo = artifactory_repo.create(FEDERATED_REPOSITORY)
 
     assert federated_repo == FEDERATED_REPOSITORY_RESPONSE
 
@@ -223,7 +223,7 @@ def test_get_local_repository_error_not_found():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
-        artifactory_repo.get_repo(LOCAL_REPOSITORY.key)
+        artifactory_repo.get(LOCAL_REPOSITORY.key)
 
 
 @responses.activate
@@ -236,7 +236,7 @@ def test_get_local_repository_success():
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    local_repo = artifactory_repo.get_repo(LOCAL_REPOSITORY.key)
+    local_repo = artifactory_repo.get(LOCAL_REPOSITORY.key)
 
     assert local_repo == LOCAL_REPOSITORY_RESPONSE
 
@@ -251,7 +251,7 @@ def test_get_virtual_repository_success():
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    virtual_repo = artifactory_repo.get_repo(VIRTUAL_REPOSITORY.key)
+    virtual_repo = artifactory_repo.get(VIRTUAL_REPOSITORY.key)
 
     assert virtual_repo == VIRTUAL_REPOSITORY_RESPONSE
 
@@ -266,7 +266,7 @@ def test_get_remote_repository_success():
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    remote_repo = artifactory_repo.get_repo(REMOTE_REPOSITORY.key)
+    remote_repo = artifactory_repo.get(REMOTE_REPOSITORY.key)
 
     assert remote_repo == REMOTE_REPOSITORY_RESPONSE
 
@@ -281,7 +281,7 @@ def test_get_federated_repository_success():
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    remote_repo = artifactory_repo.get_repo(FEDERATED_REPOSITORY.key)
+    remote_repo = artifactory_repo.get(FEDERATED_REPOSITORY.key)
 
     assert remote_repo == FEDERATED_REPOSITORY_RESPONSE
 
@@ -302,7 +302,7 @@ def test_update_local_repository_fail_if_repo_not_found():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
-        artifactory_repo.update_repo(LOCAL_REPOSITORY)
+        artifactory_repo.update(LOCAL_REPOSITORY)
 
 
 @responses.activate
@@ -311,7 +311,7 @@ def test_update_virtual_repository_fail_if_repo_not_found():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
-        artifactory_repo.update_repo(VIRTUAL_REPOSITORY)
+        artifactory_repo.update(VIRTUAL_REPOSITORY)
 
 
 @responses.activate
@@ -320,7 +320,7 @@ def test_update_remote_repository_fail_if_repo_not_found():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
-        artifactory_repo.update_repo(REMOTE_REPOSITORY)
+        artifactory_repo.update(REMOTE_REPOSITORY)
 
 
 @responses.activate
@@ -329,7 +329,7 @@ def test_update_federated_repository_fail_if_repo_not_found():
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
-        artifactory_repo.update_repo(FEDERATED_REPOSITORY)
+        artifactory_repo.update(FEDERATED_REPOSITORY)
 
 
 @responses.activate
@@ -349,7 +349,7 @@ def test_update_local_repository_success():
         status=200,
     )
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    updated_repo = artifactory_repo.update_repo(UPDATED_LOCAL_REPOSITORY)
+    updated_repo = artifactory_repo.update(UPDATED_LOCAL_REPOSITORY)
 
     assert isinstance(updated_repo, LocalRepositoryResponse)
     assert updated_repo == UPDATED_LOCAL_REPOSITORY_RESPONSE
@@ -372,7 +372,7 @@ def test_update_virtual_repository_success():
         status=200,
     )
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    updated_repo = artifactory_repo.update_repo(UPDATED_VIRTUAL_REPOSITORY)
+    updated_repo = artifactory_repo.update(UPDATED_VIRTUAL_REPOSITORY)
     assert updated_repo == UPDATED_VIRTUAL_REPOSITORY_RESPONSE
 
 
@@ -393,7 +393,7 @@ def test_update_remote_repository_success():
         status=200,
     )
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    updated_repo = artifactory_repo.update_repo(UPDATED_REMOTE_REPOSITORY)
+    updated_repo = artifactory_repo.update(UPDATED_REMOTE_REPOSITORY)
     assert updated_repo == UPDATED_REMOTE_REPOSITORY_RESPONSE
 
 
@@ -414,7 +414,7 @@ def test_update_federated_repository_success():
         status=200,
     )
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    updated_repo = artifactory_repo.update_repo(UPDATED_FEDERATED_REPOSITORY)
+    updated_repo = artifactory_repo.update(UPDATED_FEDERATED_REPOSITORY)
     assert updated_repo == UPDATED_FEDERATED_REPOSITORY_RESPONSE
 
 

@@ -4,8 +4,6 @@ Definition of all auth models.
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import BaseModel, SecretStr
 
 
@@ -18,7 +16,6 @@ class AuthModel(BaseModel):
     verify: bool | str = True
     cert: str | None = None
     platform_url: str | None = None
-    api_version: Literal[1, 2] = 2
     timeout: int | None = None
 
 

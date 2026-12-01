@@ -52,7 +52,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-addopts = "-s -v --cov=pyartifactory --cov-branch --cov-report=term-missing --cov-fail-under=50"
+addopts = "-s -v --cov=pyartifactory --cov-branch --cov-report=term-missing --cov-fail-under=90"
 norecursedirs = [".git", "__pycache__", ".venv"]
 testpaths = ["tests"]
 log_cli = true

@@ -13,6 +13,7 @@ This library enables you to manage Artifactory resources such as users, groups, 
 
 - [Requirements](#requirements)
 - [Install](#install)
+- [Migration to 3.x](#migration-to-3x)
 - [Usage](#usage)
   * [Authentication](#authentication)
     + [Basic authentication](#basic-authentication)
@@ -71,13 +72,33 @@ This library enables you to manage Artifactory resources such as users, groups, 
 pip install pyartifactory
 ```
 
+## Migration to 3.x
+
+Version 3 intentionally removes compatibility aliases so each resource client has one consistent API:
+
+| PyArtifactory 2.x | PyArtifactory 3.x |
+| --- | --- |
+| `Artifactory(..., api_version=2)` | `Artifactory(...)` |
+| `art.repositories.get_repo(name)` | `art.repositories.get(name)` |
+| `art.repositories.create_repo(repository)` | `art.repositories.create(repository)` |
+| `art.repositories.update_repo(repository)` | `art.repositories.update(repository)` |
+| `art.builds.get_build_runs(name)` | `art.builds.get_runs(name)` |
+| `art.builds.get_build_info(name, number)` | `art.builds.get(name, number)` |
+| `art.builds.create_build(request)` | `art.builds.create(request)` |
+| `art.builds.promote_build(name, number, request)` | `art.builds.promote(name, number, request)` |
+| `art.builds.build_rename(name, new_name)` | `art.builds.rename(name, new_name)` |
+| `art.builds.build_diff(name, number, older)` | `art.builds.diff(name, number, older)` |
+| `properties.to_query_string()` | `properties.to_query_params()` |
+
+User, group, and permission management now exclusively targets JFrog Access API v2.
+
 ## Usage
 
 ### Authentication
 
 User, group, and permission management uses the JFrog Access API v2. The `url` argument normally points to the Artifactory service URL, while Access endpoints are resolved from the JFrog platform root automatically. Set `platform_url` explicitly when that root cannot be inferred from an Artifactory URL ending in `/artifactory`.
 
-The old `api_version` constructor argument is accepted for compatibility but no longer selects legacy endpoints. Access-token creation and revocation continue to use `/access/api/v1/tokens` because JFrog does not provide an Access v2 replacement for those operations.
+Access-token creation and revocation continue to use `/access/api/v1/tokens` because JFrog does not provide an Access v2 replacement for those operations.
 
 #### Basic authentication
 ```python
@@ -324,7 +345,7 @@ repositories = art.repositories.list()
 
 Get a single repository
 ```python
-repo = art.repositories.get_repo("repo_name")
+repo = art.repositories.get("repo_name")
 # According to the repo type, you'll have either a local, virtual or remote repository returned
 ```
 
@@ -339,24 +360,24 @@ from pyartifactory.models import (
 
 # Create local repo
 local_repo = LocalRepository(key="test_local_repo", environments=["DEV"])
-new_local_repo = art.repositories.create_repo(local_repo)
+new_local_repo = art.repositories.create(local_repo)
 
 # Create virtual repo
 virtual_repo = VirtualRepository(key="test_virtual_repo")
-new_virtual_repo = art.repositories.create_repo(virtual_repo)
+new_virtual_repo = art.repositories.create(virtual_repo)
 
 # Create remote repo
 remote_repo = RemoteRepository(key="test_remote_repo", url="http://test-url.com")
-new_remote_repo = art.repositories.create_repo(remote_repo)
+new_remote_repo = art.repositories.create(remote_repo)
 
 # Create federated repo
 remote_repo = FederatedRepository(key="test_remote_repo")
-new_federated_repo = art.repositories.create_repo(remote_repo)
+new_federated_repo = art.repositories.create(remote_repo)
 
 # Update a repository
-local_repo = art.repositories.get_repo("test_local_repo")
+local_repo = art.repositories.get("test_local_repo")
 local_repo.description = "test_local_repo"
-updated_local_repo = art.repositories.update_repo(local_repo)
+updated_local_repo = art.repositories.update(local_repo)
 ```
 
 Delete a repository:
@@ -570,20 +591,20 @@ build_list: BuildListResponse = art.builds.list()
 #### Get a list of build runs
 
 ```python
-build_runs: BuildRuns = art.builds.get_build_runs("<build_name>")
+build_runs: BuildRuns = art.builds.get_runs("<build_name>")
 ```
 
 #### Get the information about a build
 
 ```python
-build_info: BuildInfo = art.builds.get_build_info("<build_name>", "<build_number>")
+build_info: BuildInfo = art.builds.get("<build_name>", "<build_number>")
 ```
 
 Note: optional BuildProperties can be used to query the correct build info of interest.
 
 ```python
 build_properties = BuildProperties(diff="<older_build>")
-build_info: BuildInfo = art.builds.get_build_info("<build_name>", "<build_number>", properties=build_properties)
+build_info: BuildInfo = art.builds.get("<build_name>", "<build_number>", properties=build_properties)
 # build_info contains diff between <build_number> and <older_build>
 ```
 
@@ -591,21 +612,21 @@ build_info: BuildInfo = art.builds.get_build_info("<build_name>", "<build_number
 ```python
 # started is the earliest build time to return
 build_properties = BuildProperties(started="<yyyy-MM-dd'T'HH:mm:ss.SSSZ>")
-build_info: BuildInfo = art.builds.get_build_info("<build_name>", "<build_number>", properties=build_properties)
+build_info: BuildInfo = art.builds.get("<build_name>", "<build_number>", properties=build_properties)
 ```
 
 #### Create build
 
 ```python
 build_create_request = BuildCreateRequest(name="<build_name>", number="<build_number>", started="<Build start time in the format of yyyy-MM-dd'T'HH:mm:ss.SSSZ>")
-create_build = art.builds.create_build(build_create_request)
+art.builds.create(build_create_request)
 ```
 
 
 #### Promote a build
 ```python
 build_promote_request = BuildPromotionRequest(sourceRepo="<source-jfrog-repo>", targetRepo="<target-jfrog-repo>")
-promote_build: BuildPromotionResult = art.builds.promote_build("<build_name>", "<build_number>", build_promote_request)
+promote_build: BuildPromotionResult = art.builds.promote("<build_name>", "<build_number>", build_promote_request)
 ```
 
 #### Delete one or more builds
@@ -622,12 +643,12 @@ art.builds.delete(build_delete_request)
 
 #### Rename a build
 ```python
-art.builds.build_rename("<build_name>", "<new_build_name>")
+art.builds.rename("<build_name>", "<new_build_name>")
 ```
 
 #### Get differences between two builds
 ```python
-build_diffs: BuildDiffResponse = art.builds.build_diff("<build_name>", "<build_number>", "<older_build_number>")
+build_diffs: BuildDiffResponse = art.builds.diff("<build_name>", "<build_number>", "<older_build_number>")
 ```
 
 

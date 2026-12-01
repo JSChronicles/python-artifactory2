@@ -8,6 +8,7 @@ import logging
 from pyartifactory.exception import ArtifactoryError, PermissionAlreadyExistsError, PermissionNotFoundError
 from pyartifactory.models.permission import PermissionV2, SimplePermission
 from pyartifactory.objects.object import ArtifactoryObject
+from pyartifactory.utils import quote_path_segment
 
 __LOGGER__ = logging.getLogger(__name__)
 
@@ -33,7 +34,7 @@ class ArtifactoryPermission(ArtifactoryObject):
     def get(self, permission_name: str) -> PermissionV2:
         """Retrieve an Access permission by name."""
         try:
-            response = self._get(f"{self._uri}/{permission_name}")
+            response = self._get(f"{self._uri}/{quote_path_segment(permission_name)}")
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise PermissionNotFoundError(
@@ -64,7 +65,9 @@ class ArtifactoryPermission(ArtifactoryObject):
     def update(self, permission: PermissionV2) -> PermissionV2:
         """Replace an existing Access permission."""
         try:
-            response = self._put(f"{self._uri}/{permission.name}", json=permission.model_dump(exclude_none=True))
+            response = self._put(
+                f"{self._uri}/{quote_path_segment(permission.name)}", json=permission.model_dump(exclude_none=True)
+            )
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise PermissionNotFoundError(
@@ -79,7 +82,7 @@ class ArtifactoryPermission(ArtifactoryObject):
     def delete(self, permission_name: str) -> None:
         """Delete an Access permission."""
         try:
-            self._delete(f"{self._uri}/{permission_name}")
+            self._delete(f"{self._uri}/{quote_path_segment(permission_name)}")
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise PermissionNotFoundError(

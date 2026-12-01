@@ -4,23 +4,22 @@ Definition of all build models.
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Self
+from typing import Self
 
 from pydantic import BaseModel, Field, model_serializer, model_validator
 from pydantic_core import PydanticCustomError
 
 
 class BuildProperties(BaseModel):
-    started: Optional[str] = None
-    diff: Optional[str] = None
-    project: Optional[str] = None
+    """Optional filters accepted by the build-info endpoint."""
 
-    # Method to convert model to query string
-    def to_query_string(self) -> str:
-        # Create a list of key=value pairs for all non-None fields
-        properties = [f"{key}={value}" for key, value in self.model_dump(exclude_none=True).items()]
+    started: str | None = None
+    diff: str | None = None
+    project: str | None = None
 
-        return "?" + "&".join(properties) if properties else ""
+    def to_query_params(self) -> dict[str, str]:
+        """Return non-empty build filters as request query parameters."""
+        return self.model_dump(exclude_none=True)
 
 
 class SimpleBuild(BaseModel):
@@ -34,7 +33,7 @@ class BuildListResponse(BaseModel):
     """Models all artifactory builds."""
 
     uri: str = ""
-    builds: Optional[List[SimpleBuild]] = None
+    builds: list[SimpleBuild] | None = None
 
 
 class Run(BaseModel):
@@ -48,13 +47,13 @@ class BuildRuns(BaseModel):
     """Models artifactory build runs."""
 
     uri: str
-    buildsNumbers: Optional[List[Run]] = None
+    buildsNumbers: list[Run] | None = None
 
 
 class BuildArtifact(BaseModel):
     """Models artifactory build artifact."""
 
-    type: Optional[str] = None
+    type: str | None = None
     sha1: str
     sha256: str
     md5: str
@@ -65,52 +64,60 @@ class BuildArtifact(BaseModel):
 class BuildModules(BaseModel):
     """Models artifactory's build modules."""
 
-    properties: Optional[Dict[str, str]] = None
-    type: Optional[str] = None
+    properties: dict[str, str] | None = None
+    type: str | None = None
     id: str
-    artifacts: List[BuildArtifact]
+    artifacts: list[BuildArtifact]
 
 
 class BuildAgent(BaseModel):
+    """Identifies the agent that produced a build."""
+
     name: str = ""
     version: str = ""
 
 
 class Vcs(BaseModel):
-    revision: Optional[str] = None
-    message: Optional[str] = None
-    branch: Optional[str] = None
-    url: Optional[str] = None
+    """Describes source-control metadata associated with a build."""
+
+    revision: str | None = None
+    message: str | None = None
+    branch: str | None = None
+    url: str | None = None
 
 
 class BuildInfoDetail(BaseModel):
     """Models artifactory buildInfo dict."""
 
-    properties: Optional[Dict[str, str]] = None
+    properties: dict[str, str] | None = None
     version: str = ""
     name: str = ""
     number: str = ""
-    buildAgent: BuildAgent = BuildAgent()
-    agent: BuildAgent = BuildAgent()
+    buildAgent: BuildAgent = Field(default_factory=BuildAgent)
+    agent: BuildAgent = Field(default_factory=BuildAgent)
     started: str = ""
     durationMillis: int = 0
     artifactoryPrincipal: str = ""
-    vcs: Optional[List[Vcs]] = None
-    modules: List[BuildModules] = []
+    vcs: list[Vcs] | None = None
+    modules: list[BuildModules] = Field(default_factory=list)
 
 
 class BuildInfo(BaseModel):
     """Models artifactory build."""
 
     uri: str = ""
-    buildInfo: BuildInfoDetail = BuildInfoDetail()
+    buildInfo: BuildInfoDetail = Field(default_factory=BuildInfoDetail)
 
 
 class BuildPromotionResult(BaseModel):
-    messages: List[Dict[str, str]] = []
+    """Contains messages returned by a build promotion."""
+
+    messages: list[dict[str, str]] = Field(default_factory=list)
 
 
 class BuildPromotionRequest(BaseModel):
+    """Defines a build-promotion request."""
+
     status: str = ""
     comment: str = ""
     ciUser: str = ""
@@ -121,26 +128,30 @@ class BuildPromotionRequest(BaseModel):
     copyArtifact: bool = Field(False, alias="copy")
     artifacts: bool = True
     dependencies: bool = False
-    scopes: List[str] = []
-    properties: Dict[str, List[str]] = {}
+    scopes: list[str] = Field(default_factory=list)
+    properties: dict[str, list[str]] = Field(default_factory=dict)
     failFast: bool = True
 
 
 class BuildDeleteRequest(BaseModel):
+    """Selects build numbers or an entire build for deletion."""
+
     project: str = ""
     buildName: str
-    buildNumbers: List[str] = []
+    buildNumbers: list[str] = Field(default_factory=list)
     deleteArtifacts: bool = False
     deleteAll: bool = False
 
     @model_validator(mode="after")
     def check_numbers_or_delete_all(self) -> Self:
+        """Require build numbers or the all-builds flag."""
         if self.buildNumbers or self.deleteAll:
             return self
         raise PydanticCustomError("request_schema_error", "Either buildNumbers or deleteAll must be specified", None)
 
     @model_serializer()
-    def serialize_model(self):
+    def serialize_model(self) -> dict[str, str | bool | list[str]]:
+        """Serialize the mutually exclusive build deletion options."""
         d = {
             "project": self.project,
             "buildName": self.buildName,
@@ -154,120 +165,128 @@ class BuildDeleteRequest(BaseModel):
 
 
 class BuildDiffResponseDetail(BaseModel):
-    updated: List[str] = []
-    unchanged: List[str] = []
-    removed: List[str] = []
-    new: List[str] = []
+    """Groups changed and unchanged entries in a build comparison."""
+
+    updated: list[str] = Field(default_factory=list)
+    unchanged: list[str] = Field(default_factory=list)
+    removed: list[str] = Field(default_factory=list)
+    new: list[str] = Field(default_factory=list)
 
 
 class BuildDiffResponse(BaseModel):
-    artifacts: BuildDiffResponseDetail = BuildDiffResponseDetail()
-    dependencies: BuildDiffResponseDetail = BuildDiffResponseDetail()
-    properties: BuildDiffResponseDetail = BuildDiffResponseDetail()
+    """Contains artifact, dependency, and property build differences."""
+
+    artifacts: BuildDiffResponseDetail = Field(default_factory=BuildDiffResponseDetail)
+    dependencies: BuildDiffResponseDetail = Field(default_factory=BuildDiffResponseDetail)
+    properties: BuildDiffResponseDetail = Field(default_factory=BuildDiffResponseDetail)
 
 
 class BuildErrorDetail(BaseModel):
+    """Describes one Artifactory build error."""
+
     status: int = 0
     message: str = ""
 
 
 class BuildError(BaseModel):
-    errors: List[BuildErrorDetail]
+    """Contains structured errors returned by build endpoints."""
 
-    # Method to extract error message
+    errors: list[BuildErrorDetail]
+
     def to_error_message(self) -> str:
-        return "\n".join([f"Error status: {_error.status} - {_error.message}" for _error in self.errors])
+        """Format all build errors as a readable message."""
+        return "\n".join(f"Error status: {error.status} - {error.message}" for error in self.errors)
 
 
 class LicenseControl(BaseModel):
     """Build's license."""
 
-    runChecks: Optional[bool] = None
-    includePublishedArtifacts: Optional[bool] = None
-    autoDiscover: Optional[bool] = None
-    scopesList: Optional[str] = None
-    licenseViolationsRecipientsList: Optional[str] = None
+    runChecks: bool | None = None
+    includePublishedArtifacts: bool | None = None
+    autoDiscover: bool | None = None
+    scopesList: str | None = None
+    licenseViolationsRecipientsList: str | None = None
 
 
 class BuildRetention(BaseModel):
     """Build's retention."""
 
-    deleteBuildArtifacts: Optional[bool] = None
-    count: Optional[int] = None
-    minimumBuildDate: Optional[int] = None
-    buildNumbersNotToBeDiscarded: Optional[List[str]] = None
+    deleteBuildArtifacts: bool | None = None
+    count: int | None = None
+    minimumBuildDate: int | None = None
+    buildNumbersNotToBeDiscarded: list[str] | None = None
 
 
 class Artifacts(BaseModel):
     """Build's artifacts."""
 
-    type: Optional[str] = None
-    sha1: Optional[str] = None
-    md5: Optional[str] = None
-    name: Optional[str] = None
+    type: str | None = None
+    sha1: str | None = None
+    md5: str | None = None
+    name: str | None = None
 
 
 class Dependencies(BaseModel):
     """Build's dependency."""
 
-    type: Optional[str] = None
-    sha1: Optional[str] = None
-    md5: Optional[str] = None
-    id: Optional[str] = None
-    scopes: Optional[List[str]] = None
+    type: str | None = None
+    sha1: str | None = None
+    md5: str | None = None
+    id: str | None = None
+    scopes: list[str] | None = None
 
 
 class BuildSingleModule(BaseModel):
     """Build's module model."""
 
-    properties: Optional[Dict[str, str]] = None
-    id: Optional[str] = None
-    artifacts: Optional[List[Artifacts]] = None
-    dependencies: Optional[List[Dependencies]] = None
+    properties: dict[str, str] | None = None
+    id: str | None = None
+    artifacts: list[Artifacts] | None = None
+    dependencies: list[Dependencies] | None = None
 
 
 class Tracker(BaseModel):
     """Build's issue tracker."""
 
-    name: Optional[str] = None
-    version: Optional[str] = None
+    name: str | None = None
+    version: str | None = None
 
 
 class AffectedIssue(BaseModel):
     """Build's affected issue."""
 
-    key: Optional[str] = None
-    url: Optional[str] = None
-    summary: Optional[str] = None
-    aggregated: Optional[bool] = None
+    key: str | None = None
+    url: str | None = None
+    summary: str | None = None
+    aggregated: bool | None = None
 
 
 class Issue(BaseModel):
     """Build's issue."""
 
-    tracker: Optional[Tracker] = None
-    aggregateBuildIssues: Optional[bool] = None
-    aggregationBuildStatus: Optional[str] = None
-    affectedIssues: Optional[List[AffectedIssue]] = None
+    tracker: Tracker | None = None
+    aggregateBuildIssues: bool | None = None
+    aggregationBuildStatus: str | None = None
+    affectedIssues: list[AffectedIssue] | None = None
 
 
 class BuildCreateRequest(BaseModel):
     """Models artifactory build creation data."""
 
-    properties: Dict[str, str] = {}
+    properties: dict[str, str] = Field(default_factory=dict)
     version: str = "1.0.1"
     name: str
     number: str
-    type: Optional[str] = None
-    buildAgent: Optional[BuildAgent] = None
-    agent: Optional[BuildAgent] = None
+    type: str | None = None
+    buildAgent: BuildAgent | None = None
+    agent: BuildAgent | None = None
     started: str
-    artifactoryPluginVersion: Optional[str] = None
-    durationMillis: Optional[int] = None
-    artifactoryPrincipal: Optional[str] = None
-    url: Optional[str] = None
-    vcs: Optional[List[Vcs]] = None
-    licenseControl: Optional[LicenseControl] = None
-    buildRetention: Optional[BuildRetention] = None
-    modules: Optional[List[BuildSingleModule]] = None
-    issues: Optional[Issue] = None
+    artifactoryPluginVersion: str | None = None
+    durationMillis: int | None = None
+    artifactoryPrincipal: str | None = None
+    url: str | None = None
+    vcs: list[Vcs] | None = None
+    licenseControl: LicenseControl | None = None
+    buildRetention: BuildRetention | None = None
+    modules: list[BuildSingleModule] | None = None
+    issues: Issue | None = None

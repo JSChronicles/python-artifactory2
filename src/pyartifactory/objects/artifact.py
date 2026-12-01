@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import builtins
 import logging
 import os
 import urllib.parse
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Dict, List, Literal, Optional, Union, overload
+from typing import Literal, overload
 
 from pydantic import ValidationError
 from requests import Response
@@ -22,18 +23,23 @@ from pyartifactory.models.artifact import (
     CopyMoveResult,
 )
 from pyartifactory.objects.object import ArtifactoryObject
+from pyartifactory.utils import quote_artifact_path
 
 __LOGGER__ = logging.getLogger(__name__)
 
 
 class ArtifactoryArtifact(ArtifactoryObject):
-    """Models an artifactory artifact."""
+    """Manage files, folders, and their metadata in Artifactory."""
 
     def _walk(self, artifact_path: str, topdown: bool = True) -> Iterator[ArtifactInfoResponse]:
-        """Iterate over artifact (file or directory) recursively.
+        """Iterate over an artifact tree recursively.
 
-        :param artifact_path: Path to file or folder in Artifactory
-        :param topdown: True for a top-down (directory first) traversal
+        Args:
+            artifact_path: Path to a file or folder in Artifactory.
+            topdown: Whether to yield folders before their children.
+
+        Yields:
+            Information for each file and folder in the tree.
         """
         info = self.info(artifact_path)
         if not isinstance(info, ArtifactFolderInfoResponse):
@@ -48,21 +54,24 @@ class ArtifactoryArtifact(ArtifactoryObject):
             if not topdown:
                 yield info
 
-    def info(self, artifact_path: Union[Path, str]) -> ArtifactInfoResponse:
-        """
-        Retrieve information about a file or a folder
+    def info(self, artifact_path: Path | str) -> ArtifactInfoResponse:
+        """Retrieve information about a file or folder.
 
-        See https://www.jfrog.com/confluence/display/JFROG/Artifactory+REST+API#ArtifactoryRESTAPI-FolderInfo
-        and https://www.jfrog.com/confluence/display/JFROG/Artifactory+REST+API#ArtifactoryRESTAPI-FileInfo
+        Args:
+            artifact_path: Repository-relative path to the artifact.
 
-        :param artifact_path: Path to file or folder in Artifactory
+        Returns:
+            File or folder metadata returned by Artifactory.
+
+        Raises:
+            ArtifactNotFoundError: If the artifact does not exist.
         """
         if isinstance(artifact_path, str):
             artifact_path = Path(artifact_path.lstrip("/"))
 
         try:
             artifact_as_posix = artifact_path.as_posix()
-            artifact_as_url = urllib.parse.quote(artifact_as_posix)
+            artifact_as_url = quote_artifact_path(artifact_as_posix)
             response = self._get(f"api/storage/{artifact_as_url}")
             try:
                 artifact_info: ArtifactInfoResponse = ArtifactFolderInfoResponse.model_validate(response.json())
@@ -70,7 +79,7 @@ class ArtifactoryArtifact(ArtifactoryObject):
                 artifact_info = ArtifactFileInfoResponse.model_validate(response.json())
             return artifact_info
         except ArtifactoryError as error:
-            http_response: Union[Response, None] = error.response
+            http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code == 404:
                 __LOGGER__.error(f"Artifact {artifact_path} does not exist")
                 raise ArtifactNotFoundError(
@@ -80,16 +89,22 @@ class ArtifactoryArtifact(ArtifactoryObject):
 
     def deploy(
         self,
-        local_file_location: Union[Path, str],
-        artifact_path: Union[Path, str],
-        properties: Optional[Dict[str, List[str]]] = None,
+        local_file_location: Path | str,
+        artifact_path: Path | str,
+        properties: dict[str, builtins.list[str]] | None = None,
         checksum_enabled: bool = False,
     ) -> ArtifactInfoResponse:
-        """
-        Deploy a file or directory.
-        :param artifact_path: Path to artifactory in Artifactory
-        :param local_file_location: Location of the file or folder to deploy
-        :param checksum_enabled: Enable checksum generation and use it for validation of the deployment
+        """Deploy a local file or directory.
+
+        Args:
+            local_file_location: Local file or directory to deploy.
+            artifact_path: Destination path in Artifactory.
+            properties: Optional artifact properties to attach.
+            checksum_enabled: Whether to request checksum deployment without
+                uploading content.
+
+        Returns:
+            Metadata for the deployed artifact.
         """
         local_file = Path(local_file_location)
         artifact_folder = Path(artifact_path)
@@ -102,8 +117,14 @@ class ArtifactoryArtifact(ArtifactoryObject):
         else:
             properties_param_str = ""
             if properties is not None:
-                properties_param_str = ";".join(f"{k}={value}" for k, values in properties.items() for value in values)
-            route = ";".join(s for s in [artifact_folder.as_posix(), properties_param_str] if s)
+                properties_param_str = ";".join(
+                    f"{urllib.parse.quote(key, safe='')}={urllib.parse.quote(value, safe='')}"
+                    for key, values in properties.items()
+                    for value in values
+                )
+            route = ";".join(
+                value for value in [quote_artifact_path(artifact_folder.as_posix()), properties_param_str] if value
+            )
             artifact_check_sums = Checksums.generate(local_file)
             headers = {
                 "X-Checksum-Sha1": artifact_check_sums.sha1,
@@ -132,24 +153,41 @@ class ArtifactoryArtifact(ArtifactoryObject):
         return self.info(artifact_folder)
 
     @staticmethod
-    def _get_path_prefix(artifact_path: str):
+    def _get_path_prefix(artifact_path: str) -> str:
+        """Return the directory prefix of an artifact path."""
         if artifact_path.startswith("/"):
             artifact_path = artifact_path[1:]
         return artifact_path.rsplit("/", 1)[0] + "/" if "/" in artifact_path else ""
 
     @staticmethod
     def _remove_prefix(_str: str, prefix: str) -> str:
+        """Remove an expected prefix from a string."""
         if _str.startswith(prefix):
             return _str[len(prefix) :]
         raise ValueError(f"Input string, '{_str}', doesn't have the prefix: '{prefix}'")
 
-    def _download(self, artifact_path: str, local_directory_path: Optional[Path] = None) -> Path:
+    @staticmethod
+    def _safe_local_path(destination_root: Path, relative_path: str) -> Path:
+        """Resolve a download path and ensure it stays below its destination.
+
+        Args:
+            destination_root: Root directory selected by the caller.
+            relative_path: Server-derived path below the destination.
+
+        Returns:
+            The validated absolute local path.
+
+        Raises:
+            ValueError: If the path would escape the destination directory.
         """
-        Download artifact (file) into local directory.
-        :param artifact_path: Path to file in Artifactory
-        :param local_directory_path: Local path to where the artifact will be downloaded
-        :return: File name
-        """
+        resolved_root = destination_root.resolve()
+        resolved_path = (resolved_root / relative_path).resolve()
+        if not resolved_path.is_relative_to(resolved_root):
+            raise ValueError(f"Artifact path escapes the download destination: {relative_path}")
+        return resolved_path
+
+    def _download(self, artifact_path: str, local_directory_path: Path | None = None) -> Path:
+        """Download one artifact file into a local directory."""
         local_filename = artifact_path.split("/")[-1]
 
         if local_directory_path:
@@ -165,63 +203,74 @@ class ArtifactoryArtifact(ArtifactoryObject):
         return local_file_full_path
 
     def stream(self, artifact_path: str, chunk_size: int = 8192) -> Iterator[bytes]:
-        """
-        Open an Iterator stream of an artifact (file).
-        :param artifact_path: Path to file in Artifactory
-        :param chunk_size: Size of bytes in a chunk
-        :return: Iterator of byte chunks
-        """
-        artifact_path = artifact_path.lstrip("/")
+        """Stream an artifact file in byte chunks.
 
-        artifact_path_url = urllib.parse.quote(artifact_path)
+        Args:
+            artifact_path: Repository-relative path to the file.
+            chunk_size: Maximum size of each returned chunk.
+
+        Returns:
+            An iterator of non-empty byte chunks.
+        """
+        artifact_path_url = quote_artifact_path(artifact_path)
         # Filter out keep-alive new chunks with a filter function
         return filter(
             lambda chunk: chunk, self._get(f"{artifact_path_url}", stream=True).iter_content(chunk_size=chunk_size)
         )
 
     def download(self, artifact_path: str, local_directory_path: str = ".") -> Path:
-        """
-        Download artifact (file or directory) into local directory.
-        :param artifact_path: Path to file or directory in Artifactory
-        :param local_directory_path: Local path to where the artifact will be downloaded
-        :return: File name
+        """Download an artifact file or directory.
+
+        Args:
+            artifact_path: Repository-relative path to download.
+            local_directory_path: Local destination directory.
+
+        Returns:
+            The downloaded file or directory path.
+
+        Raises:
+            ValueError: If server metadata attempts to escape the destination.
         """
         artifact_path = artifact_path.rstrip("/")
         basename = artifact_path.split("/")[-1]
         prefix = self._get_path_prefix(artifact_path)
+        destination_root = Path(local_directory_path).resolve()
         for art in self._walk(artifact_path):
             full_path = art.repo + art.path
             local_artifact_path = self._remove_prefix(full_path, prefix)
-            local_path = Path(local_directory_path) / local_artifact_path
+            local_path = self._safe_local_path(destination_root, local_artifact_path)
             if isinstance(art, ArtifactFolderInfoResponse):
-                local_path.mkdir(exist_ok=True)
+                local_path.mkdir(parents=True, exist_ok=True)
             else:
                 self._download(full_path, local_path.parent)
-        return Path(local_directory_path).joinpath(basename)
+        return self._safe_local_path(destination_root, basename)
 
     def list(
-        self, artifact_path: str, recursive: bool = True, depth: Optional[int] = None, list_folders: bool = True
+        self, artifact_path: str, recursive: bool = True, depth: int | None = None, list_folders: bool = True
     ) -> ArtifactListResponse:
-        """
-        Retrieve a list of files or a folders
+        """List files and folders below an artifact path.
 
-        See https://www.jfrog.com/confluence/display/JFROG/Artifactory+REST+API#ArtifactoryRESTAPI-FileList
+        Args:
+            artifact_path: Repository-relative folder path.
+            recursive: Whether to recursively retrieve children.
+            depth: Optional maximum traversal depth.
+            list_folders: Whether to include folders in the response.
 
-        :param artifact_path: Path to folder in Artifactory
-        :param recursive: Recursively retrieve files and folders
-        :param depth: The depth to recursively retrieve
-        :param list_folders: Whether or not to include folders in the response
-        :return: A list of artifacts in Artifactory
+        Returns:
+            The matching artifact entries.
+
+        Raises:
+            ArtifactNotFoundError: If the requested folder does not exist.
         """
         try:
             params = {"deep": int(recursive), "listFolders": int(list_folders)}
             if depth is not None:
                 params.update(depth=depth)
-            response = self._get(f"api/storage/{artifact_path}?list", params=params)
+            response = self._get(f"api/storage/{quote_artifact_path(artifact_path)}?list", params=params)
             artifact_list: ArtifactListResponse = ArtifactListResponse.model_validate(response.json())
             return artifact_list
         except ArtifactoryError as error:
-            http_response: Union[Response, None] = error.response
+            http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code == 404:
                 __LOGGER__.error(f"Artifact {artifact_path} does not exist")
                 raise ArtifactNotFoundError(
@@ -229,28 +278,40 @@ class ArtifactoryArtifact(ArtifactoryObject):
                 ) from error
             raise
 
-    def _format_properties(self, properties: Dict[str, List[str]]):
+    def _format_properties(self, properties: dict[str, builtins.list[str]]) -> str:
+        """Format artifact properties for the storage API."""
         properties_param_str = ""
-        for k, v in properties.items():
-            values_str = ",".join(v)
-            properties_param_str += f"{k}={values_str};"
+        for property_name, property_values in properties.items():
+            values_str = ",".join(property_values)
+            properties_param_str += f"{property_name}={values_str};"
         return properties_param_str.rstrip(";")
 
-    def properties(self, artifact_path: str, properties: Optional[List[str]] = None) -> ArtifactPropertiesResponse:
-        """
-        :param artifact_path: Path to file in Artifactory
-        :param properties: List of properties to retrieve
-        :return: Artifact properties
+    def properties(
+        self, artifact_path: str, properties: builtins.list[str] | None = None
+    ) -> ArtifactPropertiesResponse:
+        """Retrieve artifact properties.
+
+        Args:
+            artifact_path: Repository-relative artifact path.
+            properties: Optional property names to retrieve.
+
+        Returns:
+            The requested artifact properties.
+
+        Raises:
+            PropertyNotFoundError: If Artifactory cannot find the properties.
         """
         if properties is None:
             properties = []
         artifact_path = artifact_path.lstrip("/")
         try:
-            response = self._get(f"api/storage/{artifact_path}", params={"properties": ",".join(properties)})
+            response = self._get(
+                f"api/storage/{quote_artifact_path(artifact_path)}", params={"properties": ",".join(properties)}
+            )
             __LOGGER__.debug(f"Properties for artifact {artifact_path} successfully retrieved")
             return ArtifactPropertiesResponse(**response.json())
         except ArtifactoryError as error:
-            http_response: Union[Response, None] = error.response
+            http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code == 404:
                 raise PropertyNotFoundError(
                     f"Properties {properties} were not found on artifact {artifact_path}", response=error.response
@@ -258,26 +319,33 @@ class ArtifactoryArtifact(ArtifactoryObject):
             raise
 
     def set_properties(
-        self, artifact_path: str, properties: Dict[str, List[str]], recursive: bool = True
+        self, artifact_path: str, properties: dict[str, builtins.list[str]], recursive: bool = True
     ) -> ArtifactPropertiesResponse:
+        """Replace properties on an artifact.
+
+        Args:
+            artifact_path: Repository-relative file or folder path.
+            properties: Property values to set.
+            recursive: Whether to apply properties to descendants.
+
+        Returns:
+            The current artifact properties after the update.
+
+        Raises:
+            ArtifactNotFoundError: If the artifact does not exist.
+            BadPropertiesError: If a property contains forbidden characters.
         """
-        :param artifact_path: Path to file or folder in Artifactory
-        :param properties: List of properties to update
-        :param recursive: If set to true, properties will be applied recursively to subfolders and files
-        :return: None
-        """
-        if properties is None:
-            properties = {}
         artifact_path = artifact_path.lstrip("/")
         properties_param_str = self._format_properties(properties)
         try:
             self._put(
-                f"api/storage/{artifact_path}", params={"recursive": int(recursive), "properties": properties_param_str}
+                f"api/storage/{quote_artifact_path(artifact_path)}",
+                params={"recursive": int(recursive), "properties": properties_param_str},
             )
             __LOGGER__.debug(f"Properties for artifact {artifact_path} successfully set")
             return self.properties(artifact_path)
         except ArtifactoryError as error:
-            http_response: Union[Response, None] = error.response
+            http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code == 404:
                 __LOGGER__.error(f"Artifact {artifact_path} does not exist")
                 raise ArtifactNotFoundError(
@@ -289,20 +357,22 @@ class ArtifactoryArtifact(ArtifactoryObject):
             raise
 
     def update_properties(
-        self, artifact_path: str, properties: Dict[str, List[str]], recursive: bool = True
+        self, artifact_path: str, properties: dict[str, builtins.list[str]], recursive: bool = True
     ) -> ArtifactPropertiesResponse:
+        """Patch properties on an artifact.
+
+        Args:
+            artifact_path: Repository-relative file or folder path.
+            properties: Property values to update.
+            recursive: Whether to apply properties to descendants.
+
+        Returns:
+            The current artifact properties after the update.
         """
-        :param artifact_path: Path to file or folder in Artifactory
-        :param properties: List of properties to update
-        :param recursive: If set to true, properties will be applied recursively to subfolders and files
-        :return: None
-        """
-        if properties is None:
-            properties = {}
         artifact_path = artifact_path.lstrip("/")
         try:
             self._patch(
-                f"api/metadata/{artifact_path}",
+                f"api/metadata/{quote_artifact_path(artifact_path)}",
                 params={"recursiveProperties": int(recursive)},
                 headers={"Content-Type": "application/json"},
                 json={"props": properties},
@@ -310,19 +380,16 @@ class ArtifactoryArtifact(ArtifactoryObject):
             __LOGGER__.debug(f"Properties for artifact {artifact_path} successfully updated")
             return self.properties(artifact_path)
         except ArtifactoryError as error:
-            http_response: Union[Response, None] = error.response
+            http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code == 400:
                 __LOGGER__.error(f"Error updating properties for artifact {artifact_path}")
                 raise ArtifactoryError("Error updating artifact properties", response=error.response) from error
             raise
 
     def stats(self, artifact_path: str) -> ArtifactStatsResponse:
-        """
-        :param artifact_path: Path to file in Artifactory
-        :return: Artifact Stats
-        """
+        """Retrieve download statistics for an artifact."""
         artifact_path = artifact_path.lstrip("/")
-        response = self._get(f"api/storage/{artifact_path}?stats")
+        response = self._get(f"api/storage/{quote_artifact_path(artifact_path)}?stats")
         __LOGGER__.debug(f"Statistics for artifact {artifact_path} successfully retrieved")
         return ArtifactStatsResponse(**response.json())
 
@@ -360,7 +427,9 @@ class ArtifactoryArtifact(ArtifactoryObject):
         """Run a copy or move operation and validate its server messages."""
         current_path = artifact_current_path.lstrip("/")
         new_path = artifact_new_path.lstrip("/")
-        response = self._post(f"api/{operation}/{current_path}", params={"to": f"/{new_path}", "dry": int(dryrun)})
+        response = self._post(
+            f"api/{operation}/{quote_artifact_path(current_path)}", params={"to": f"/{new_path}", "dry": int(dryrun)}
+        )
         result = CopyMoveResult.model_validate(response.json()) if response.content else CopyMoveResult(messages=[])
         error_messages = [message.message for message in result.messages if message.level.upper() == "ERROR"]
         if error_messages:
@@ -372,9 +441,7 @@ class ArtifactoryArtifact(ArtifactoryObject):
         return self.info(new_path)
 
     def delete(self, artifact_path: str) -> None:
-        """
-        :param artifact_path: Path to file in Artifactory
-        """
+        """Delete an artifact file or folder."""
         artifact_path = artifact_path.lstrip("/")
-        self._delete(f"{artifact_path}")
+        self._delete(quote_artifact_path(artifact_path))
         __LOGGER__.debug(f"Artifact {artifact_path} successfully deleted")

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import pytest
 import responses
 
 from pyartifactory import ArtifactorySecurity
+from pyartifactory.exception import InvalidTokenDataError
 from pyartifactory.models import ApiKeyModel, AuthModel, PasswordModel
 
 URL = "http://localhost:8080/artifactory"
@@ -89,6 +91,18 @@ def test_create_access_token():
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
     access_token = artifactory_security.create_access_token(user_name="my-username", expires_in=3600, refreshable=False)
     assert access_token.scope == "applied-permissions/user"
+
+
+@responses.activate
+def test_create_access_token_preserves_plain_text_error() -> None:
+    responses.add(
+        responses.POST, f"{PLATFORM_URL}/access/api/v1/tokens", status=503, body="identity service unavailable"
+    )
+
+    with pytest.raises(InvalidTokenDataError, match="identity service unavailable") as exc_info:
+        ArtifactorySecurity(AuthModel(url=URL, auth=AUTH)).create_access_token(user_name="my-username")
+
+    assert exc_info.value.status_code == 503
 
 
 @responses.activate

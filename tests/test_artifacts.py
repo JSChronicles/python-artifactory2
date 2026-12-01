@@ -202,6 +202,19 @@ def test_download_folder_success(tmp_path, requested_path):
 
 
 @responses.activate
+def test_download_rejects_server_path_outside_destination(tmp_path: Path) -> None:
+    malicious_response = {**FILE_INFO_RESPONSE, "repo": ARTIFACT_REPO, "path": "/../../escape.txt"}
+    responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_REPO}", status=200, json=malicious_response)
+
+    artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
+
+    with pytest.raises(ValueError, match="escapes the download destination"):
+        artifactory.download(ARTIFACT_REPO, str(tmp_path))
+
+    assert not (tmp_path.parent / "escape.txt").exists()
+
+
+@responses.activate
 def test_get_artifact_single_property_success():
     responses.add(
         responses.GET,

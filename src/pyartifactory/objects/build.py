@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Union
+from typing import Never
 
 from requests import Response
 
@@ -19,52 +19,61 @@ from pyartifactory.models.build import (
     BuildRuns,
 )
 from pyartifactory.objects.object import ArtifactoryObject
+from pyartifactory.utils import quote_path_segment
 
 __LOGGER__ = logging.getLogger(__name__)
 
 
 class ArtifactoryBuild(ArtifactoryObject):
-    """Models an artifactory build."""
+    """Manage Artifactory build information."""
 
     _uri = "build"
 
-    def get_build_runs(self, build_name: str) -> BuildRuns:
-        """Provides information about the build runs for the given build name.
+    def get_runs(self, build_name: str) -> BuildRuns:
+        """Retrieve the runs for a build.
 
-        :param build_name: Build name to be retrieved
-        :return: BuildRuns model object containing server response
+        Args:
+            build_name: Name of the build to retrieve.
+
+        Returns:
+            The available build runs.
         """
         try:
-            response = self._get(f"api/{self._uri}/{build_name}")
+            response = self._get(f"api/{self._uri}/{quote_path_segment(build_name)}")
             __LOGGER__.debug(f"Build runs for {build_name} successfully retrieved")
         except ArtifactoryError as error:
             self._raise_exception(error)
 
         return BuildRuns(**response.json())
 
-    def get_build_info(
-        self, build_name: str, build_number: str, properties: BuildProperties = BuildProperties()
-    ) -> BuildInfo:
+    def get(self, build_name: str, build_number: str, properties: BuildProperties | None = None) -> BuildInfo:
+        """Retrieve detailed information for one build number.
+
+        Args:
+            build_name: Name of the build.
+            build_number: Build number to retrieve.
+            properties: Optional build-info filters.
+
+        Returns:
+            Detailed build information.
         """
-        :param build_name: Build name to be retrieved
-        :param build_number: Build number to be retrieved
-        :param properties: Build properties model, for admitted values
-                           see https://jfrog.com/help/r/jfrog-rest-apis/build-info
-        :return: BuildInfo model object containing server response
-        """
+        query_params = properties.to_query_params() if properties is not None else {}
+        encoded_name = quote_path_segment(build_name)
+        encoded_number = quote_path_segment(build_number)
         try:
-            response = self._get(f"api/{self._uri}/{build_name}/{build_number}{properties.to_query_string()}")
+            response = self._get(f"api/{self._uri}/{encoded_name}/{encoded_number}", params=query_params)
             __LOGGER__.debug(f"Build {build_name}/{build_number} information successfully retrieved")
         except ArtifactoryError as error:
             self._raise_exception(error)
 
         return BuildInfo(**response.json())
 
-    def create_build(self, create_build_request: BuildCreateRequest) -> None:
+    def create(self, create_build_request: BuildCreateRequest) -> None:
+        """Create build information unless the build number already exists."""
         try:
-            self.get_build_info(create_build_request.name, create_build_request.number)
+            self.get(create_build_request.name, create_build_request.number)
         except BuildNotFoundError:
-            # other exception from get_build_info are forwarded to caller.
+            # Other exceptions from get() are forwarded to the caller.
             try:
                 # build does not exist, can be created here
                 self._put(f"api/{self._uri}", json=create_build_request.model_dump())
@@ -77,23 +86,29 @@ class ArtifactoryBuild(ArtifactoryObject):
             __LOGGER__.error(f"Build {create_build_request.number} in {create_build_request.name} already exists")
             raise ArtifactoryError(f"Build {create_build_request.number} in {create_build_request.name} already exists")
 
-    def promote_build(
+    def promote(
         self, build_name: str, build_number: str, promotion_request: BuildPromotionRequest
     ) -> BuildPromotionResult:
+        """Promote one build.
+
+        Args:
+            build_name: Name of the build to promote.
+            build_number: Build number to promote.
+            promotion_request: Promotion parameters.
+
+        Returns:
+            The promotion result returned by Artifactory.
         """
-        :param build_name: Build name to be promoted
-        :param build_number: Build number to be promoted
-        :param promotion_request: Model object containing parameters for promotion
-        :return: BuildPromotionResponse containing server response
-        """
+        encoded_name = quote_path_segment(build_name)
+        encoded_number = quote_path_segment(build_number)
         try:
-            self._get(f"api/{self._uri}/{build_name}/{build_number}")
+            self._get(f"api/{self._uri}/{encoded_name}/{encoded_number}")
         except ArtifactoryError as error:
             self._raise_exception(error)
         else:
             try:
                 response = self._post(
-                    f"api/{self._uri}/promote/{build_name}/{build_number}", json=promotion_request.model_dump()
+                    f"api/{self._uri}/promote/{encoded_name}/{encoded_number}", json=promotion_request.model_dump()
                 )
                 __LOGGER__.debug(
                     f"Build {build_number} in {build_name} promoted from "
@@ -105,22 +120,20 @@ class ArtifactoryBuild(ArtifactoryObject):
         return BuildPromotionResult(**response.json())
 
     def list(self) -> BuildListResponse:
-        """
-        :return: BuildListResponse model object containing server response
-        """
+        """List all builds."""
         response = self._get(f"api/{self._uri}")
         __LOGGER__.debug("List all builds successful")
         return BuildListResponse.model_validate(response.json())
 
     def delete(self, delete_build: BuildDeleteRequest) -> None:
-        """
-        :param delete_build: Model object containing required parameters
-        :return: None
-        """
+        """Delete selected build numbers or all runs of a build."""
         try:
             if delete_build.buildNumbers:
                 for _build_number in delete_build.buildNumbers:
-                    self._get(f"api/{self._uri}/{delete_build.buildName}/{_build_number}")
+                    self._get(
+                        f"api/{self._uri}/{quote_path_segment(delete_build.buildName)}/"
+                        f"{quote_path_segment(_build_number)}"
+                    )
                 # all build numbers exist
 
             self._post(f"api/{self._uri}/delete", json=delete_build.model_dump())
@@ -133,44 +146,43 @@ class ArtifactoryBuild(ArtifactoryObject):
         except ArtifactoryError as error:
             self._raise_exception(error)
 
-    def build_rename(self, build_name: str, new_build_name: str) -> None:
-        """
-        :param build_name: Build to be renamed
-        :param new_build_name: New Build name
-        :return: None
-        """
+    def rename(self, build_name: str, new_build_name: str) -> None:
+        """Rename a build."""
+        encoded_name = quote_path_segment(build_name)
         try:
-            self._get(f"api/{self._uri}/{build_name}")
+            self._get(f"api/{self._uri}/{encoded_name}")
         except ArtifactoryError as error:
             self._raise_exception(error)
         else:
             try:
-                self._post(f"api/{self._uri}/rename/{build_name}?to={new_build_name}")
+                self._post(f"api/{self._uri}/rename/{encoded_name}", params={"to": new_build_name})
                 __LOGGER__.debug(f"Build {build_name} successfully renamed to {new_build_name}")
             except ArtifactoryError as error:
                 self._raise_exception(error)
 
-    def build_diff(self, build_name: str, build_number: str, older_build_number: str) -> BuildDiffResponse:
-        """
-        :param build_name: Build name to be compared
-        :param build_number: More recent build to be compared
-        :param older_build_number: Starting build to be compared
-        :return: BuildDiffResponse model object containing server response
-        """
+    def diff(self, build_name: str, build_number: str, older_build_number: str) -> BuildDiffResponse:
+        """Compare two build numbers."""
         try:
-            response = self._get(f"api/{self._uri}/{build_name}/{build_number}?diff={older_build_number}")
+            response = self._get(
+                f"api/{self._uri}/{quote_path_segment(build_name)}/{quote_path_segment(build_number)}",
+                params={"diff": older_build_number},
+            )
             __LOGGER__.debug(f"Build diff successfully retrieved between {build_number} and {older_build_number}")
         except ArtifactoryError as error:
             self._raise_exception(error)
 
         return BuildDiffResponse(**response.json())
 
-    def _raise_exception(self, error: ArtifactoryError) -> None:
-        http_response: Union[Response, None] = error.response
-        if isinstance(http_response, Response):
-            _http_error = BuildError(**http_response.json())
-            if http_response.status_code == 404:
-                raise BuildNotFoundError(_http_error.to_error_message(), response=http_response) from error
-            raise ArtifactoryError(_http_error.to_error_message(), response=http_response) from error
-        else:
+    def _raise_exception(self, error: ArtifactoryError) -> Never:
+        """Translate structured build failures without masking unknown responses."""
+        http_response: Response | None = error.response
+        if http_response is None:
             raise error
+        try:
+            build_error = BuildError.model_validate(http_response.json())
+        except TypeError, ValueError:
+            raise error
+        message = build_error.to_error_message()
+        if http_response.status_code == 404:
+            raise BuildNotFoundError(message, response=http_response) from error
+        raise ArtifactoryError(message, response=http_response) from error

@@ -8,6 +8,7 @@ import logging
 from pyartifactory.exception import ArtifactoryError, GroupAlreadyExistsError, GroupNotFoundError
 from pyartifactory.models.group import Group, SimpleGroup
 from pyartifactory.objects.object import ArtifactoryObject
+from pyartifactory.utils import quote_path_segment
 
 __LOGGER__ = logging.getLogger(__name__)
 
@@ -31,7 +32,7 @@ class ArtifactoryGroup(ArtifactoryObject):
     def get(self, name: str) -> Group:
         """Retrieve an Access group and its members."""
         try:
-            response = self._get(f"{self._uri}/{name}")
+            response = self._get(f"{self._uri}/{quote_path_segment(name)}")
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise GroupNotFoundError(f"Group {name} does not exist", response=error.response) from error
@@ -58,17 +59,18 @@ class ArtifactoryGroup(ArtifactoryObject):
     def update(self, group: Group) -> Group:
         """Partially update an Access group and optionally replace its members."""
         group_name = group.name
+        encoded_group_name = quote_path_segment(group_name)
         current = self.get(group_name)
         data = group.model_dump(
             by_alias=True, exclude={"name", "userNames", "realm"}, exclude_none=True, exclude_unset=True
         )
         if data:
-            self._patch(f"{self._uri}/{group_name}", json=data)
+            self._patch(f"{self._uri}/{encoded_group_name}", json=data)
         if group.userNames is not None:
             current_members = set(current.userNames or [])
             requested_members = set(group.userNames)
             self._patch(
-                f"{self._uri}/{group_name}/members",
+                f"{self._uri}/{encoded_group_name}/members",
                 json={
                     "add": sorted(requested_members - current_members),
                     "remove": sorted(current_members - requested_members),
@@ -80,7 +82,7 @@ class ArtifactoryGroup(ArtifactoryObject):
     def delete(self, name: str) -> None:
         """Delete an Access group."""
         try:
-            self._delete(f"{self._uri}/{name}")
+            self._delete(f"{self._uri}/{quote_path_segment(name)}")
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise GroupNotFoundError(f"Group {name} does not exist", response=error.response) from error

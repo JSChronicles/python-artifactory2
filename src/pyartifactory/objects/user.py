@@ -8,6 +8,7 @@ import logging
 from pyartifactory.exception import ArtifactoryError, UserAlreadyExistsError, UserNotFoundError
 from pyartifactory.models.user import NewUser, SimpleUser, User, UserResponse
 from pyartifactory.objects.object import ArtifactoryObject
+from pyartifactory.utils import quote_path_segment
 
 __LOGGER__ = logging.getLogger(__name__)
 
@@ -32,8 +33,9 @@ class ArtifactoryUser(ArtifactoryObject):
 
     def get(self, name: str) -> UserResponse:
         """Retrieve an Access user by username."""
+        encoded_name = quote_path_segment(name)
         try:
-            response = self._get(f"{self._uri}/{name}")
+            response = self._get(f"{self._uri}/{encoded_name}")
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise UserNotFoundError(f"User {name} does not exist", response=error.response) from error
@@ -60,6 +62,7 @@ class ArtifactoryUser(ArtifactoryObject):
     def update(self, user: User | UserResponse) -> UserResponse:
         """Partially update an Access user and optionally replace its groups."""
         username = user.name
+        encoded_username = quote_path_segment(username)
         current = self.get(username)
         data = user.model_dump(
             by_alias=True,
@@ -80,12 +83,12 @@ class ArtifactoryUser(ArtifactoryObject):
         if password is not None:
             data["password"] = password.get_secret_value()
         if data:
-            self._patch(f"{self._uri}/{username}", json=data)
+            self._patch(f"{self._uri}/{encoded_username}", json=data)
         if user.groups is not None:
             current_groups = set(current.groups or [])
             requested_groups = set(user.groups)
             self._patch(
-                f"{self._uri}/{username}/groups",
+                f"{self._uri}/{encoded_username}/groups",
                 json={
                     "add": sorted(requested_groups - current_groups),
                     "remove": sorted(current_groups - requested_groups),
@@ -97,7 +100,7 @@ class ArtifactoryUser(ArtifactoryObject):
     def delete(self, name: str) -> None:
         """Delete an Access user."""
         try:
-            self._delete(f"{self._uri}/{name}")
+            self._delete(f"{self._uri}/{quote_path_segment(name)}")
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise UserNotFoundError(f"User {name} does not exist", response=error.response) from error
@@ -107,7 +110,7 @@ class ArtifactoryUser(ArtifactoryObject):
     def unlock(self, name: str) -> None:
         """Unlock an Access user."""
         try:
-            self._post(f"{self._uri}/{name}/unlock")
+            self._post(f"{self._uri}/{quote_path_segment(name)}/unlock")
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise UserNotFoundError(f"User {name} does not exist", response=error.response) from error
