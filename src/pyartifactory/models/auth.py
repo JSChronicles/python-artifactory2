@@ -4,7 +4,7 @@ Definition of all auth models.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 
 class AuthModel(BaseModel):
@@ -22,7 +22,9 @@ class AuthModel(BaseModel):
 class ApiKeyModel(BaseModel):
     """Models an api key."""
 
-    apiKey: SecretStr
+    model_config = ConfigDict(validate_by_alias=True, validate_by_name=True)
+
+    api_key: SecretStr = Field(alias="apiKey")
 
 
 class PasswordModel(BaseModel):

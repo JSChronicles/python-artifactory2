@@ -113,10 +113,21 @@ LIST_ARTIFACTS_RESPONSE = {
 LIST_ARTIFACTS = ArtifactListResponse(**LIST_ARTIFACTS_RESPONSE)
 
 ARTIFACT_STATS = ArtifactStatsResponse(
-    uri="my_uri", downloadCount=0, lastDownloaded=0, remoteDownloadCount=0, remoteLastDownloaded=0
+    uri="my_uri", download_count=0, last_downloaded=0, remote_download_count=0, remote_last_downloaded=0
 )
 
 CURRENT_FOLDER = Path(__file__).parent
+
+
+def test_artifact_model_uses_snake_case_attributes_and_jfrog_aliases() -> None:
+    artifact = ArtifactFileInfoResponse.model_validate(FILE_INFO_RESPONSE)
+
+    assert artifact.created_by == "userY"
+    assert artifact.download_uri == f"{URL}/api/storage/{ARTIFACT_PATH}"
+    assert artifact.original_checksums is not None
+    assert not hasattr(artifact, "createdBy")
+    assert not hasattr(artifact, "downloadUri")
+    assert artifact.model_dump(by_alias=True)["originalChecksums"] == FILE_INFO_RESPONSE["originalChecksums"]
 
 
 @responses.activate
@@ -319,7 +330,10 @@ def test_get_list_of_artifacts_not_found_error():
 @responses.activate
 def test_get_artifact_stats_success():
     responses.add(
-        responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}?stats", json=ARTIFACT_STATS.model_dump(), status=200
+        responses.GET,
+        f"{URL}/api/storage/{ARTIFACT_PATH}?stats",
+        json=ARTIFACT_STATS.model_dump(by_alias=True),
+        status=200,
     )
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))

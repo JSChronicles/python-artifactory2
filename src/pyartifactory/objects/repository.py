@@ -104,7 +104,7 @@ class ArtifactoryRepository(ArtifactoryObject):
             __LOGGER__.error(f"Repository {repo_name} already exists")
             raise RepositoryAlreadyExistsError(f"Repository {repo_name} already exists")
         except RepositoryNotFoundError:
-            data = json.dumps(repo.model_dump(), default=custom_encoder)
+            data = json.dumps(repo.model_dump(by_alias=True), default=custom_encoder)
             self._put(
                 f"api/{self._uri}/{quote_path_segment(repo_name)}",
                 headers={"Content-Type": "application/json"},
@@ -141,7 +141,7 @@ class ArtifactoryRepository(ArtifactoryObject):
         repo_name = repo.key
         self.get(repo_name)
 
-        repo_dict = json.dumps(repo.model_dump(exclude_unset=True), default=custom_encoder)
+        repo_dict = json.dumps(repo.model_dump(by_alias=True, exclude_unset=True), default=custom_encoder)
 
         self._post(
             f"api/{self._uri}/{quote_path_segment(repo_name)}",

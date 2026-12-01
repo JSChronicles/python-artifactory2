@@ -11,7 +11,15 @@ URL = "http://localhost:8080/artifactory"
 PLATFORM_URL = "http://localhost:8080"
 AUTH = ("user", "password_or_apiKey")
 PASSWORD = PasswordModel(password="test_password")  # noqa: S106
-API_KEY = ApiKeyModel(apiKey="test_api_key")
+API_KEY = ApiKeyModel(api_key="test_api_key")
+
+
+def test_api_key_model_uses_snake_case_attribute_and_jfrog_alias() -> None:
+    api_key = ApiKeyModel.model_validate({"apiKey": "test_api_key"})
+
+    assert api_key.api_key.get_secret_value() == "test_api_key"
+    assert not hasattr(api_key, "apiKey")
+    assert api_key.model_dump(by_alias=True)["apiKey"].get_secret_value() == "test_api_key"
 
 
 @responses.activate
@@ -27,35 +35,35 @@ def test_get_encrypted_password():
 
 @responses.activate
 def test_create_api_key():
-    data = API_KEY.model_dump()
-    data["apiKey"] = API_KEY.apiKey.get_secret_value()
+    data = API_KEY.model_dump(by_alias=True)
+    data["apiKey"] = API_KEY.api_key.get_secret_value()
     responses.add(responses.POST, f"{URL}/api/security/apiKey", json=data, status=200)
 
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
     api_key = artifactory_security.create_api_key()
-    assert api_key.apiKey.get_secret_value() == API_KEY.apiKey.get_secret_value()
+    assert api_key.api_key.get_secret_value() == API_KEY.api_key.get_secret_value()
 
 
 @responses.activate
 def test_regenerate_api_key():
-    data = API_KEY.model_dump()
-    data["apiKey"] = API_KEY.apiKey.get_secret_value()
+    data = API_KEY.model_dump(by_alias=True)
+    data["apiKey"] = API_KEY.api_key.get_secret_value()
     responses.add(responses.PUT, f"{URL}/api/security/apiKey", json=data, status=200)
 
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
     api_key = artifactory_security.regenerate_api_key()
-    assert api_key.apiKey.get_secret_value() == API_KEY.apiKey.get_secret_value()
+    assert api_key.api_key.get_secret_value() == API_KEY.api_key.get_secret_value()
 
 
 @responses.activate
 def test_get_api_key():
-    data = API_KEY.model_dump()
-    data["apiKey"] = API_KEY.apiKey.get_secret_value()
+    data = API_KEY.model_dump(by_alias=True)
+    data["apiKey"] = API_KEY.api_key.get_secret_value()
     responses.add(responses.GET, f"{URL}/api/security/apiKey", json=data, status=200)
 
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
     api_key = artifactory_security.get_api_key()
-    assert api_key.apiKey.get_secret_value() == API_KEY.apiKey.get_secret_value()
+    assert api_key.api_key.get_secret_value() == API_KEY.api_key.get_secret_value()
 
 
 @responses.activate

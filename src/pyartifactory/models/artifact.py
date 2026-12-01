@@ -9,10 +9,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
 
 
-class Checksums(BaseModel):
+class _ArtifactModel(BaseModel):
+    """Expose Pythonic attributes while preserving JFrog wire keys."""
+
+    model_config = ConfigDict(alias_generator=to_camel, validate_by_alias=True, validate_by_name=True)
+
+
+class Checksums(_ArtifactModel):
     """Models a checksum."""
 
     sha1: str
@@ -49,7 +56,7 @@ class Checksums(BaseModel):
         return cls(**results)
 
 
-class OriginalChecksums(BaseModel):
+class OriginalChecksums(_ArtifactModel):
     """Models original checksums."""
 
     sha256: str | None = None
@@ -57,30 +64,30 @@ class OriginalChecksums(BaseModel):
     md5: str | None = None
 
 
-class Child(BaseModel):
+class Child(_ArtifactModel):
     """Models a child folder."""
 
     uri: str
     folder: bool
 
 
-class ArtifactPropertiesResponse(BaseModel):
+class ArtifactPropertiesResponse(_ArtifactModel):
     """Models an artifact properties response."""
 
     uri: str
     properties: dict[str, list[str]]
 
 
-class ArtifactInfoResponseBase(BaseModel):
+class ArtifactInfoResponseBase(_ArtifactModel):
     """The base information available for both file and folder"""
 
     repo: str
     path: str
     created: datetime | None = None
-    createdBy: str | None = None
-    lastModified: datetime | None = None
-    modifiedBy: str | None = None
-    lastUpdated: datetime | None = None
+    created_by: str | None = None
+    last_modified: datetime | None = None
+    modified_by: str | None = None
+    last_updated: datetime | None = None
     uri: str
 
 
@@ -93,20 +100,20 @@ class ArtifactFolderInfoResponse(ArtifactInfoResponseBase):
 class ArtifactFileInfoResponse(ArtifactInfoResponseBase):
     """Models an artifact file info response."""
 
-    downloadUri: str | None = None
-    remoteUrl: str | None = None
-    mimeType: str | None = None
+    download_uri: str | None = None
+    remote_url: str | None = None
+    mime_type: str | None = None
     size: int | None = None
     checksums: Checksums | None = None
-    originalChecksums: OriginalChecksums | None = None
+    original_checksums: OriginalChecksums | None = None
 
 
-class ArtifactListEntryResponse(BaseModel):
+class ArtifactListEntryResponse(_ArtifactModel):
     """Base model for an entry in an artifact list response."""
 
     uri: str
     size: int
-    lastModified: datetime
+    last_modified: datetime
     folder: bool
 
 
@@ -124,7 +131,7 @@ class ArtifactListFileResponse(ArtifactListEntryResponse):
     sha2: str | None = None
 
 
-class ArtifactListResponse(BaseModel):
+class ArtifactListResponse(_ArtifactModel):
     """Models an artifact list response."""
 
     uri: str
@@ -132,28 +139,28 @@ class ArtifactListResponse(BaseModel):
     files: list[ArtifactListFileResponse | ArtifactListFolderResponse]
 
 
-class ArtifactStatsResponse(BaseModel):
+class ArtifactStatsResponse(_ArtifactModel):
     """Models an artifact statistics response."""
 
     uri: str
-    downloadCount: int
-    lastDownloaded: int
-    lastDownloadedBy: str | None = None
-    remoteDownloadCount: int
-    remoteLastDownloaded: int
+    download_count: int
+    last_downloaded: int
+    last_downloaded_by: str | None = None
+    remote_download_count: int
+    remote_last_downloaded: int
 
 
 ArtifactInfoResponse = ArtifactFolderInfoResponse | ArtifactFileInfoResponse
 
 
-class CopyMoveMessage(BaseModel):
+class CopyMoveMessage(_ArtifactModel):
     """Models one server message from a copy or move operation."""
 
     level: str
     message: str
 
 
-class CopyMoveResult(BaseModel):
+class CopyMoveResult(_ArtifactModel):
     """Models the server result from a copy or move operation."""
 
     messages: list[CopyMoveMessage]

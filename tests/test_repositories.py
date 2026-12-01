@@ -21,7 +21,7 @@ from pyartifactory.models import (
 URL = "http://localhost:8080/artifactory"
 AUTH = ("user", "password_or_apiKey")
 
-SIMPLE_REPOSITORY = SimpleRepository(key="test_repository", type="local", url="some-url", packageType="docker")
+SIMPLE_REPOSITORY = SimpleRepository(key="test_repository", type="local", url="some-url", package_type="docker")
 LOCAL_REPOSITORY = LocalRepository(key="test_local_repository")
 LOCAL_REPOSITORY_RESPONSE = LocalRepositoryResponse(key="test_local_repository")
 UPDATED_LOCAL_REPOSITORY = LocalRepository(key="test_local_repository", description="updated")
@@ -53,9 +53,28 @@ FEDERATED_REPOSITORY_RESPONSE = FederatedRepositoryResponse(
 
 def test_repository_model_serializes_environments() -> None:
     """Include project environments in repository configuration payloads."""
-    repository = LocalRepository(key="project-repository", projectKey="PROJ", environments=["DEV", "PROD"])
+    repository = LocalRepository(key="project-repository", project_key="PROJ", environments=["DEV", "PROD"])
 
     assert repository.model_dump()["environments"] == ["DEV", "PROD"]
+
+
+def test_repository_model_uses_snake_case_attributes_and_jfrog_aliases() -> None:
+    repository = RemoteRepository.model_validate(
+        {
+            "key": "remote-repository",
+            "url": "https://example.com/repository",
+            "packageType": "pypi",
+            "pyPIRegistryUrl": "https://pypi.example.com",
+        }
+    )
+
+    assert repository.package_type.value == "pypi"
+    assert repository.pypi_registry_url == "https://pypi.example.com"
+    assert not hasattr(repository, "packageType")
+    assert not hasattr(repository, "pyPIRegistryUrl")
+    wire_data = repository.model_dump(by_alias=True)
+    assert wire_data["packageType"] == repository.package_type
+    assert wire_data["pyPIRegistryUrl"] == "https://pypi.example.com"
 
 
 UPDATED_FEDERATED_REPOSITORY = FederatedRepository(
