@@ -3,7 +3,7 @@ requires = ["uv_build>=0.13.4,<0.14"]
 build-backend = "uv_build"
 
 [project]
-name = "PyArtifactory2"
+name = "python-artifactory2"
 version = "0.2.0"
 description = "Modern, typed Python client for JFrog Artifactory and Access APIs."
 readme = "README.md"
