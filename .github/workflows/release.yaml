@@ -73,11 +73,13 @@ jobs:
         run: |
           git config user.name "${{ steps.app-token.outputs.app-slug }}[bot]"
           git config user.email "${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com"
-          # Released GitPython versions cannot read SHA-256 repositories yet.
-          uvx \
-            --from python-semantic-release==10.6.2 \
+          # Upstream tools do not fully support SHA-256 repositories yet.
+          uv run \
+            --isolated \
+            --no-project \
+            --with python-semantic-release==10.7.0 \
             --with "$GITPYTHON_SOURCE" \
-            semantic-release version
+            python scripts/run_semantic_release.py version
           tag="$(git tag --points-at HEAD --list 'v*' | sort -V | tail -n 1)"
           if [ -n "$tag" ]; then
             echo "released=true" >> "$GITHUB_OUTPUT"
