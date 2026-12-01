@@ -55,7 +55,9 @@ jobs:
 
       - name: Smoke test installed package
         if: matrix.platform.runner == env.PRIMARY_RUNNER && matrix.python-version == env.PRIMARY_PYTHON_VERSION
-        run: uv run python -c "import pyartifactory; print(pyartifactory.__version__)"
+        run: >-
+          uv run --isolated --no-project --with ./dist/*.whl
+          python -c "import pyartifactory; print(pyartifactory.__version__)"
 
       - name: Type check
         if: matrix.platform.runner == env.PRIMARY_RUNNER && matrix.python-version == env.PRIMARY_PYTHON_VERSION
@@ -63,11 +65,11 @@ jobs:
 
       - name: Run tests with coverage
         if: matrix.platform.runner == env.PRIMARY_RUNNER && matrix.python-version == env.PRIMARY_PYTHON_VERSION
-        run: uv run pytest
+        run: uv run python -m pytest
 
       - name: Run tests without coverage
         if: matrix.platform.runner != env.PRIMARY_RUNNER || matrix.python-version != env.PRIMARY_PYTHON_VERSION
-        run: uv run pytest -o addopts="-s -v"
+        run: uv run python -m pytest -o addopts="-s -v"
 
   pytest:
     name: pytest
