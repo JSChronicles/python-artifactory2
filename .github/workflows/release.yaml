@@ -42,6 +42,17 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.3
 
+      - name: Install SHA-256-compatible Git
+        run: |
+          sudo add-apt-repository --yes ppa:git-core/ppa
+          sudo apt-get update
+          sudo apt-get install --yes git
+          git_version="$(git version | awk '{print $3}')"
+          if [ "$(printf '%s\n' 2.52.0 "$git_version" | sort -V | head -n 1)" != "2.52.0" ]; then
+            echo "::error::Git 2.52 or newer is required; found ${git_version}."
+            exit 1
+          fi
+
       - name: Verify release baseline tag
         run: |
           if ! git tag --list 'v*' | grep -q .; then
@@ -55,11 +66,18 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GIT_COMMIT_AUTHOR: ${{ steps.app-token.outputs.app-slug }}[bot] <${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com>
+          GITPYTHON_SOURCE: >-
+            GitPython @
+            git+https://github.com/gitpython-developers/GitPython@1672a16a5516f99abbf583d24a3541538d0d3921
           UV_CACHE_DIR: ./.uv-cache
         run: |
           git config user.name "${{ steps.app-token.outputs.app-slug }}[bot]"
           git config user.email "${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com"
-          uvx --from python-semantic-release==10.5.3 semantic-release version
+          # Released GitPython versions cannot read SHA-256 repositories yet.
+          uvx \
+            --from python-semantic-release==10.6.2 \
+            --with "$GITPYTHON_SOURCE" \
+            semantic-release version
           tag="$(git tag --points-at HEAD --list 'v*' | sort -V | tail -n 1)"
           if [ -n "$tag" ]; then
             echo "released=true" >> "$GITHUB_OUTPUT"
