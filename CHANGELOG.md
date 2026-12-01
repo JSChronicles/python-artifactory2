@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v0.2.2 (2026-12-01)
+
+### Bug Fixes
+
+- **ci**: Make release imports runtime-only
+  ([`87873fa`](https://github.com/JSChronicles/python-artifactory2/commit/87873fa83a17159fb2b67fed4b17f49a83c46ab7c6567e2b937adf988d35459d))
+
+
 ## v0.2.1 (2026-12-01)
 
 ### Bug Fixes
