@@ -115,13 +115,17 @@ A model does not know which server or credentials to use. Changing a model only 
 You can construct, inspect, and change a model without contacting Artifactory:
 
 ```python
+import logging
+
 from pyartifactory.models import User
+
+__LOGGER__ = logging.getLogger(__name__)
 
 user = User(name="sam", email="sam@example.com")
 user.email = "sam.new@example.com"
 
 # Convert the local model to ordinary Python data.
-print(user.model_dump())
+__LOGGER__.info(f"Local user data: {user.model_dump()}")
 ```
 
 No API request has happened in this example.
@@ -531,9 +535,13 @@ art.artifacts.delete("<ARTIFACT_PATH_IN_ARTIFACTORY>")
 Run a raw AQL query. The result includes the returned rows and pagination range:
 
 ```python
+import logging
+
+__LOGGER__ = logging.getLogger(__name__)
+
 result = art.search.aql('items.find({"repo": "libs-release-local"}).limit(100)')
 for item in result.results:
-    print(item)
+    __LOGGER__.info(f"AQL result: {item}")
 ```
 
 #### Find dependency builds
@@ -541,9 +549,13 @@ for item in result.results:
 Find builds that use an artifact identified by its complete SHA-1 checksum:
 
 ```python
+import logging
+
+__LOGGER__ = logging.getLogger(__name__)
+
 builds = art.search.dependency_builds("0123456789abcdef0123456789abcdef01234567")
 for build in builds.results:
-    print(build.uri)
+    __LOGGER__.info(f"Dependency build: {build.uri}")
 ```
 
 
