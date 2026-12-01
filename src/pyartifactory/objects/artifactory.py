@@ -50,7 +50,10 @@ class Artifactory:
         validated_auth = None
         if auth is not None:
             username, password = auth
-            validated_auth = (username, password if isinstance(password, SecretStr) else SecretStr(password))
+            validated_auth = (
+                username,
+                password if isinstance(password, SecretStr) else SecretStr(password),
+            )
 
         self.artifactory = AuthModel(
             url=url,
@@ -77,7 +80,10 @@ class Artifactory:
         return self
 
     def __exit__(
-        self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: TracebackType | None
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
     ) -> None:
         """Release the internally created HTTP session."""
         self.close()

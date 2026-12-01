@@ -5,7 +5,11 @@ from __future__ import annotations
 import builtins
 import logging
 
-from pyartifactory.exception import ArtifactoryError, GroupAlreadyExistsError, GroupNotFoundError
+from pyartifactory.exception import (
+    ArtifactoryError,
+    GroupAlreadyExistsError,
+    GroupNotFoundError,
+)
 from pyartifactory.models.group import Group, SimpleGroup
 from pyartifactory.objects.object import ArtifactoryObject
 from pyartifactory.utils import quote_path_segment
@@ -21,10 +25,14 @@ class ArtifactoryGroup(ArtifactoryObject):
     def create(self, group: Group) -> Group:
         """Create an Access group."""
         try:
-            response = self._post(self._uri, json=group.model_dump(by_alias=True, exclude_none=True))
+            response = self._post(
+                self._uri, json=group.model_dump(by_alias=True, exclude_none=True)
+            )
         except ArtifactoryError as error:
             if error.status_code == 409:
-                raise GroupAlreadyExistsError(f"Group {group.name} already exists", response=error.response) from error
+                raise GroupAlreadyExistsError(
+                    f"Group {group.name} already exists", response=error.response
+                ) from error
             raise
         __LOGGER__.debug(f"Group {group.name} successfully created")
         return Group.model_validate(response.json())
@@ -35,7 +43,9 @@ class ArtifactoryGroup(ArtifactoryObject):
             response = self._get(f"{self._uri}/{quote_path_segment(name)}")
         except ArtifactoryError as error:
             if error.status_code == 404:
-                raise GroupNotFoundError(f"Group {name} does not exist", response=error.response) from error
+                raise GroupNotFoundError(
+                    f"Group {name} does not exist", response=error.response
+                ) from error
             raise
         __LOGGER__.debug(f"Group {name} found")
         return Group.model_validate(response.json())
@@ -49,7 +59,10 @@ class ArtifactoryGroup(ArtifactoryObject):
             if cursor:
                 params["cursor"] = cursor
             response_data = self._get(self._uri, params=params).json()
-            groups.extend(SimpleGroup.model_validate(group) for group in response_data.get("groups", []))
+            groups.extend(
+                SimpleGroup.model_validate(group)
+                for group in response_data.get("groups", [])
+            )
             cursor = response_data.get("cursor")
             if not cursor:
                 break
@@ -62,7 +75,10 @@ class ArtifactoryGroup(ArtifactoryObject):
         encoded_group_name = quote_path_segment(group_name)
         current = self.get(group_name)
         data = group.model_dump(
-            by_alias=True, exclude={"name", "members", "realm"}, exclude_none=True, exclude_unset=True
+            by_alias=True,
+            exclude={"name", "members", "realm"},
+            exclude_none=True,
+            exclude_unset=True,
         )
         if data:
             self._patch(f"{self._uri}/{encoded_group_name}", json=data)
@@ -85,6 +101,8 @@ class ArtifactoryGroup(ArtifactoryObject):
             self._delete(f"{self._uri}/{quote_path_segment(name)}")
         except ArtifactoryError as error:
             if error.status_code == 404:
-                raise GroupNotFoundError(f"Group {name} does not exist", response=error.response) from error
+                raise GroupNotFoundError(
+                    f"Group {name} does not exist", response=error.response
+                ) from error
             raise
         __LOGGER__.debug(f"Group {name} successfully deleted")

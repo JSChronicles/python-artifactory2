@@ -7,7 +7,11 @@ from typing import overload
 
 from requests import Response
 
-from pyartifactory.exception import ArtifactoryError, RepositoryAlreadyExistsError, RepositoryNotFoundError
+from pyartifactory.exception import (
+    ArtifactoryError,
+    RepositoryAlreadyExistsError,
+    RepositoryNotFoundError,
+)
 from pyartifactory.models import AnyRepository, AnyRepositoryResponse
 from pyartifactory.models.repository import (
     FederatedRepository,
@@ -54,7 +58,9 @@ class ArtifactoryRepository(ArtifactoryObject):
             try:
                 rclass = response_data["rclass"]
             except KeyError as error:
-                raise KeyError('"rclass" key not found in the response data received by Artifactory.') from error
+                raise KeyError(
+                    '"rclass" key not found in the response data received by Artifactory.'
+                ) from error
 
             if rclass == RClassEnum.local:
                 return LocalRepositoryResponse.model_validate(response_data)
@@ -64,10 +70,15 @@ class ArtifactoryRepository(ArtifactoryObject):
                 return RemoteRepositoryResponse.model_validate(response_data)
             if rclass == RClassEnum.federated:
                 return FederatedRepositoryResponse.model_validate(response_data)
-            raise ArtifactoryError(f"Unknown repository type found in response: {rclass}. Please report this issue.")
+            raise ArtifactoryError(
+                f"Unknown repository type found in response: {rclass}. Please report this issue."
+            )
         except ArtifactoryError as error:
             http_response: Response | None = error.response
-            if isinstance(http_response, Response) and http_response.status_code in (404, 400):
+            if isinstance(http_response, Response) and http_response.status_code in (
+                404,
+                400,
+            ):
                 __LOGGER__.debug(f"Repository {repo_name} does not exist")
                 raise RepositoryNotFoundError(
                     f"Repository {repo_name} does not exist", response=error.response
@@ -141,7 +152,9 @@ class ArtifactoryRepository(ArtifactoryObject):
         repo_name = repo.key
         self.get(repo_name)
 
-        repo_dict = json.dumps(repo.model_dump(by_alias=True, exclude_unset=True), default=custom_encoder)
+        repo_dict = json.dumps(
+            repo.model_dump(by_alias=True, exclude_unset=True), default=custom_encoder
+        )
 
         self._post(
             f"api/{self._uri}/{quote_path_segment(repo_name)}",

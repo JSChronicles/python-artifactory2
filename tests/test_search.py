@@ -15,7 +15,11 @@ def test_aql_search_success() -> None:
     responses.add(
         responses.POST,
         f"{URL}/api/search/aql",
-        json={"results": [{"repo": "libs-release", "path": "org/example", "name": "app.jar"}]},
+        json={
+            "results": [
+                {"repo": "libs-release", "path": "org/example", "name": "app.jar"}
+            ]
+        },
         status=200,
     )
     client = ArtifactorySearch(AuthModel(url=URL))

@@ -46,7 +46,12 @@ class ArtifactoryBuild(ArtifactoryObject):
 
         return BuildRuns(**response.json())
 
-    def get(self, build_name: str, build_number: str, properties: BuildProperties | None = None) -> BuildInfo:
+    def get(
+        self,
+        build_name: str,
+        build_number: str,
+        properties: BuildProperties | None = None,
+    ) -> BuildInfo:
         """Retrieve detailed information for one build number.
 
         Args:
@@ -61,8 +66,12 @@ class ArtifactoryBuild(ArtifactoryObject):
         encoded_name = quote_path_segment(build_name)
         encoded_number = quote_path_segment(build_number)
         try:
-            response = self._get(f"api/{self._uri}/{encoded_name}/{encoded_number}", params=query_params)
-            __LOGGER__.debug(f"Build {build_name}/{build_number} information successfully retrieved")
+            response = self._get(
+                f"api/{self._uri}/{encoded_name}/{encoded_number}", params=query_params
+            )
+            __LOGGER__.debug(
+                f"Build {build_name}/{build_number} information successfully retrieved"
+            )
         except ArtifactoryError as error:
             self._raise_exception(error)
 
@@ -76,18 +85,28 @@ class ArtifactoryBuild(ArtifactoryObject):
             # Other exceptions from get() are forwarded to the caller.
             try:
                 # build does not exist, can be created here
-                self._put(f"api/{self._uri}", json=create_build_request.model_dump(by_alias=True))
+                self._put(
+                    f"api/{self._uri}",
+                    json=create_build_request.model_dump(by_alias=True),
+                )
                 __LOGGER__.debug(
                     f"Build {create_build_request.number} in {create_build_request.name} successfully created"
                 )
             except ArtifactoryError as error:
                 self._raise_exception(error)
         else:
-            __LOGGER__.error(f"Build {create_build_request.number} in {create_build_request.name} already exists")
-            raise ArtifactoryError(f"Build {create_build_request.number} in {create_build_request.name} already exists")
+            __LOGGER__.error(
+                f"Build {create_build_request.number} in {create_build_request.name} already exists"
+            )
+            raise ArtifactoryError(
+                f"Build {create_build_request.number} in {create_build_request.name} already exists"
+            )
 
     def promote(
-        self, build_name: str, build_number: str, promotion_request: BuildPromotionRequest
+        self,
+        build_name: str,
+        build_number: str,
+        promotion_request: BuildPromotionRequest,
     ) -> BuildPromotionResult:
         """Promote one build.
 
@@ -138,11 +157,16 @@ class ArtifactoryBuild(ArtifactoryObject):
                 # all build numbers exist
 
             excluded_fields = {"build_numbers"} if delete_build.delete_all else set()
-            self._post(f"api/{self._uri}/delete", json=delete_build.model_dump(by_alias=True, exclude=excluded_fields))
+            self._post(
+                f"api/{self._uri}/delete",
+                json=delete_build.model_dump(by_alias=True, exclude=excluded_fields),
+            )
 
             if delete_build.build_numbers:
                 build_numbers = ",".join(delete_build.build_numbers)
-                __LOGGER__.debug(f"Builds {build_numbers} deleted from {delete_build.build_name}")
+                __LOGGER__.debug(
+                    f"Builds {build_numbers} deleted from {delete_build.build_name}"
+                )
             else:
                 __LOGGER__.debug(f"Deleted all builds of {delete_build.build_name}")
         except ArtifactoryError as error:
@@ -157,19 +181,28 @@ class ArtifactoryBuild(ArtifactoryObject):
             self._raise_exception(error)
         else:
             try:
-                self._post(f"api/{self._uri}/rename/{encoded_name}", params={"to": new_build_name})
-                __LOGGER__.debug(f"Build {build_name} successfully renamed to {new_build_name}")
+                self._post(
+                    f"api/{self._uri}/rename/{encoded_name}",
+                    params={"to": new_build_name},
+                )
+                __LOGGER__.debug(
+                    f"Build {build_name} successfully renamed to {new_build_name}"
+                )
             except ArtifactoryError as error:
                 self._raise_exception(error)
 
-    def diff(self, build_name: str, build_number: str, older_build_number: str) -> BuildDiffResponse:
+    def diff(
+        self, build_name: str, build_number: str, older_build_number: str
+    ) -> BuildDiffResponse:
         """Compare two build numbers."""
         try:
             response = self._get(
                 f"api/{self._uri}/{quote_path_segment(build_name)}/{quote_path_segment(build_number)}",
                 params={"diff": older_build_number},
             )
-            __LOGGER__.debug(f"Build diff successfully retrieved between {build_number} and {older_build_number}")
+            __LOGGER__.debug(
+                f"Build diff successfully retrieved between {build_number} and {older_build_number}"
+            )
         except ArtifactoryError as error:
             self._raise_exception(error)
 

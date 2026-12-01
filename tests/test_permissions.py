@@ -4,7 +4,11 @@ import pytest
 import responses
 
 from pyartifactory import ArtifactoryPermission
-from pyartifactory.exception import ArtifactoryError, PermissionAlreadyExistsError, PermissionNotFoundError
+from pyartifactory.exception import (
+    ArtifactoryError,
+    PermissionAlreadyExistsError,
+    PermissionNotFoundError,
+)
 from pyartifactory.models import (
     AuthModel,
     PermissionAction,
@@ -23,7 +27,9 @@ PERMISSION = PermissionV2(
     name="test_permission",
     resources=PermissionResources(
         artifact=PermissionResource(
-            actions=PermissionActions(users={"test_user": [PermissionAction.read, PermissionAction.write]}),
+            actions=PermissionActions(
+                users={"test_user": [PermissionAction.read, PermissionAction.write]}
+            ),
             targets={"test_repository": PermissionTarget()},
         )
     ),
@@ -33,7 +39,9 @@ PERMISSION_PAYLOAD = PERMISSION.model_dump(mode="json", exclude_none=True)
 
 @responses.activate
 def test_create_permission_reports_conflict() -> None:
-    responses.add(responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409)
+    responses.add(
+        responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409
+    )
 
     with pytest.raises(PermissionAlreadyExistsError):
         ArtifactoryPermission(AuthModel(url=URL, auth=AUTH)).create(PERMISSION)
@@ -42,7 +50,12 @@ def test_create_permission_reports_conflict() -> None:
 @responses.activate
 def test_create_and_get_permission_success() -> None:
     responses.add(responses.POST, ACCESS_URL, json=PERMISSION_PAYLOAD, status=201)
-    responses.add(responses.GET, f"{ACCESS_URL}/{PERMISSION.name}", json=PERMISSION_PAYLOAD, status=200)
+    responses.add(
+        responses.GET,
+        f"{ACCESS_URL}/{PERMISSION.name}",
+        json=PERMISSION_PAYLOAD,
+        status=200,
+    )
     client = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH))
 
     assert client.create(PERMISSION) == PERMISSION
@@ -59,8 +72,16 @@ def test_get_permission_not_found() -> None:
 
 @responses.activate
 def test_list_permissions_success() -> None:
-    item = {"name": PERMISSION.name, "uri": f"/access/api/v2/permissions/{PERMISSION.name}"}
-    responses.add(responses.GET, ACCESS_URL, json={"permissions": [item], "cursor": ""}, status=200)
+    item = {
+        "name": PERMISSION.name,
+        "uri": f"/access/api/v2/permissions/{PERMISSION.name}",
+    }
+    responses.add(
+        responses.GET,
+        ACCESS_URL,
+        json={"permissions": [item], "cursor": ""},
+        status=200,
+    )
 
     permissions = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH)).list()
 
@@ -82,7 +103,12 @@ def test_update_permission_preserves_server_error() -> None:
 
 @responses.activate
 def test_update_and_delete_permission_success() -> None:
-    responses.add(responses.PUT, f"{ACCESS_URL}/{PERMISSION.name}", json=PERMISSION_PAYLOAD, status=200)
+    responses.add(
+        responses.PUT,
+        f"{ACCESS_URL}/{PERMISSION.name}",
+        json=PERMISSION_PAYLOAD,
+        status=200,
+    )
     responses.add(responses.DELETE, f"{ACCESS_URL}/{PERMISSION.name}", status=204)
     client = ArtifactoryPermission(AuthModel(url=URL, auth=AUTH))
 

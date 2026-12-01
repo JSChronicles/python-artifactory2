@@ -34,7 +34,9 @@ def test_group_model_exposes_only_snake_case_attributes() -> None:
 
 @responses.activate
 def test_create_group_reports_conflict() -> None:
-    responses.add(responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409)
+    responses.add(
+        responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409
+    )
 
     with pytest.raises(GroupAlreadyExistsError):
         ArtifactoryGroup(AuthModel(url=URL, auth=AUTH)).create(GROUP)
@@ -49,7 +51,9 @@ def test_create_group_success() -> None:
 
 @responses.activate
 def test_get_group_success_and_not_found() -> None:
-    responses.add(responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=GROUP_PAYLOAD, status=200)
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=GROUP_PAYLOAD, status=200
+    )
     responses.add(responses.GET, f"{ACCESS_URL}/missing", status=404)
     client = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
 
@@ -62,21 +66,42 @@ def test_get_group_success_and_not_found() -> None:
 def test_list_groups_follows_cursor_pagination() -> None:
     first = {"group_name": "first", "uri": "/access/api/v2/groups/first"}
     second = {"group_name": "second", "uri": "/access/api/v2/groups/second"}
-    responses.add(responses.GET, ACCESS_URL, json={"groups": [first], "cursor": "first"}, status=200)
-    responses.add(responses.GET, ACCESS_URL, json={"groups": [second], "cursor": ""}, status=200)
+    responses.add(
+        responses.GET,
+        ACCESS_URL,
+        json={"groups": [first], "cursor": "first"},
+        status=200,
+    )
+    responses.add(
+        responses.GET, ACCESS_URL, json={"groups": [second], "cursor": ""}, status=200
+    )
 
     groups = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH)).list()
 
-    assert groups == [SimpleGroup.model_validate(first), SimpleGroup.model_validate(second)]
+    assert groups == [
+        SimpleGroup.model_validate(first),
+        SimpleGroup.model_validate(second),
+    ]
 
 
 @responses.activate
 def test_update_group_and_members_success() -> None:
     updated_payload = {**GROUP_PAYLOAD, "description": "Updated", "members": ["user2"]}
-    responses.add(responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=GROUP_PAYLOAD, status=200)
-    responses.add(responses.PATCH, f"{ACCESS_URL}/{GROUP.name}", json=updated_payload, status=200)
-    responses.add(responses.PATCH, f"{ACCESS_URL}/{GROUP.name}/members", json=["user2"], status=200)
-    responses.add(responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=updated_payload, status=200)
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=GROUP_PAYLOAD, status=200
+    )
+    responses.add(
+        responses.PATCH, f"{ACCESS_URL}/{GROUP.name}", json=updated_payload, status=200
+    )
+    responses.add(
+        responses.PATCH,
+        f"{ACCESS_URL}/{GROUP.name}/members",
+        json=["user2"],
+        status=200,
+    )
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=updated_payload, status=200
+    )
     update = Group(name=GROUP.name, description="Updated", members=["user2"])
 
     updated = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH)).update(update)

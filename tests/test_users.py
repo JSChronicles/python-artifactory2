@@ -6,7 +6,11 @@ import pytest
 import responses
 
 from pyartifactory import ArtifactoryUser
-from pyartifactory.exception import ArtifactoryError, UserAlreadyExistsError, UserNotFoundError
+from pyartifactory.exception import (
+    ArtifactoryError,
+    UserAlreadyExistsError,
+    UserNotFoundError,
+)
 from pyartifactory.models import AuthModel, NewUser, SimpleUser, User, UserResponse
 
 URL = "http://localhost:8080/artifactory"
@@ -38,7 +42,9 @@ def test_user_model_exposes_only_snake_case_attributes() -> None:
 
 @responses.activate
 def test_create_user_reports_conflict() -> None:
-    responses.add(responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409)
+    responses.add(
+        responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409
+    )
 
     with pytest.raises(UserAlreadyExistsError, match="already exists"):
         ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).create(NEW_USER)
@@ -63,15 +69,24 @@ def test_get_user_error_not_found() -> None:
 
 @responses.activate
 def test_get_user_preserves_generic_http_error_context() -> None:
-    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", body="upstream service unavailable", status=503)
+    responses.add(
+        responses.GET,
+        f"{ACCESS_URL}/{USER.name}",
+        body="upstream service unavailable",
+        status=503,
+    )
 
-    with pytest.raises(ArtifactoryError, match="HTTP 503.*upstream service unavailable"):
+    with pytest.raises(
+        ArtifactoryError, match="HTTP 503.*upstream service unavailable"
+    ):
         ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).get(USER.name)
 
 
 @responses.activate
 def test_get_user_success() -> None:
-    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", json=USER_PAYLOAD, status=200)
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/{USER.name}", json=USER_PAYLOAD, status=200
+    )
 
     assert ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).get(USER.name) == USER
 
@@ -79,7 +94,9 @@ def test_get_user_success() -> None:
 @responses.activate
 def test_get_user_encodes_username_path_segment() -> None:
     payload = {**USER_PAYLOAD, "username": "team/user name"}
-    responses.add(responses.GET, f"{ACCESS_URL}/team%2Fuser%20name", json=payload, status=200)
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/team%2Fuser%20name", json=payload, status=200
+    )
 
     user = ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).get("team/user name")
 
@@ -88,23 +105,56 @@ def test_get_user_encodes_username_path_segment() -> None:
 
 @responses.activate
 def test_list_users_follows_cursor_pagination() -> None:
-    first = {"username": "first", "uri": "/access/api/v2/users/first", "status": "enabled"}
-    second = {"username": "second", "uri": "/access/api/v2/users/second", "status": "enabled"}
-    responses.add(responses.GET, ACCESS_URL, json={"users": [first], "cursor": "first"}, status=200)
-    responses.add(responses.GET, ACCESS_URL, json={"users": [second], "cursor": ""}, status=200)
+    first = {
+        "username": "first",
+        "uri": "/access/api/v2/users/first",
+        "status": "enabled",
+    }
+    second = {
+        "username": "second",
+        "uri": "/access/api/v2/users/second",
+        "status": "enabled",
+    }
+    responses.add(
+        responses.GET,
+        ACCESS_URL,
+        json={"users": [first], "cursor": "first"},
+        status=200,
+    )
+    responses.add(
+        responses.GET, ACCESS_URL, json={"users": [second], "cursor": ""}, status=200
+    )
 
     users = ArtifactoryUser(AuthModel(url=URL, auth=AUTH)).list()
 
-    assert users == [SimpleUser.model_validate(first), SimpleUser.model_validate(second)]
+    assert users == [
+        SimpleUser.model_validate(first),
+        SimpleUser.model_validate(second),
+    ]
 
 
 @responses.activate
 def test_update_user_and_groups_success() -> None:
-    updated_payload = {**USER_PAYLOAD, "email": "new@example.com", "groups": ["developers"]}
-    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", json=USER_PAYLOAD, status=200)
-    responses.add(responses.PATCH, f"{ACCESS_URL}/{USER.name}", json=updated_payload, status=200)
-    responses.add(responses.PATCH, f"{ACCESS_URL}/{USER.name}/groups", json=["developers"], status=200)
-    responses.add(responses.GET, f"{ACCESS_URL}/{USER.name}", json=updated_payload, status=200)
+    updated_payload = {
+        **USER_PAYLOAD,
+        "email": "new@example.com",
+        "groups": ["developers"],
+    }
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/{USER.name}", json=USER_PAYLOAD, status=200
+    )
+    responses.add(
+        responses.PATCH, f"{ACCESS_URL}/{USER.name}", json=updated_payload, status=200
+    )
+    responses.add(
+        responses.PATCH,
+        f"{ACCESS_URL}/{USER.name}/groups",
+        json=["developers"],
+        status=200,
+    )
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/{USER.name}", json=updated_payload, status=200
+    )
     update = USER.model_copy(deep=True)
     update.email = "new@example.com"
     update.groups = ["developers"]

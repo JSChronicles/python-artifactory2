@@ -11,7 +11,12 @@ from typing import Literal, overload
 from pydantic import ValidationError
 from requests import Response
 
-from pyartifactory.exception import ArtifactNotFoundError, ArtifactoryError, BadPropertiesError, PropertyNotFoundError
+from pyartifactory.exception import (
+    ArtifactNotFoundError,
+    ArtifactoryError,
+    BadPropertiesError,
+    PropertyNotFoundError,
+)
 from pyartifactory.models.artifact import (
     ArtifactFileInfoResponse,
     ArtifactFolderInfoResponse,
@@ -31,7 +36,9 @@ __LOGGER__ = logging.getLogger(__name__)
 class ArtifactoryArtifact(ArtifactoryObject):
     """Manage files, folders, and their metadata in Artifactory."""
 
-    def _walk(self, artifact_path: str, topdown: bool = True) -> Iterator[ArtifactInfoResponse]:
+    def _walk(
+        self, artifact_path: str, topdown: bool = True
+    ) -> Iterator[ArtifactInfoResponse]:
         """Iterate over an artifact tree recursively.
 
         Args:
@@ -74,7 +81,9 @@ class ArtifactoryArtifact(ArtifactoryObject):
             artifact_as_url = quote_artifact_path(artifact_as_posix)
             response = self._get(f"api/storage/{artifact_as_url}")
             try:
-                artifact_info: ArtifactInfoResponse = ArtifactFolderInfoResponse.model_validate(response.json())
+                artifact_info: ArtifactInfoResponse = (
+                    ArtifactFolderInfoResponse.model_validate(response.json())
+                )
             except ValidationError:
                 artifact_info = ArtifactFileInfoResponse.model_validate(response.json())
             return artifact_info
@@ -113,7 +122,12 @@ class ArtifactoryArtifact(ArtifactoryObject):
             for root, _, files in os.walk(local_file.as_posix()):
                 new_root = f"{artifact_folder}/{root[len(local_file.as_posix()) :]}"
                 for file in files:
-                    self.deploy(Path(f"{root}/{file}"), Path(f"{new_root}/{file}"), properties, checksum_enabled)
+                    self.deploy(
+                        Path(f"{root}/{file}"),
+                        Path(f"{new_root}/{file}"),
+                        properties,
+                        checksum_enabled,
+                    )
         else:
             properties_param_str = ""
             if properties is not None:
@@ -123,7 +137,12 @@ class ArtifactoryArtifact(ArtifactoryObject):
                     for value in values
                 )
             route = ";".join(
-                value for value in [quote_artifact_path(artifact_folder.as_posix()), properties_param_str] if value
+                value
+                for value in [
+                    quote_artifact_path(artifact_folder.as_posix()),
+                    properties_param_str,
+                ]
+                if value
             )
             artifact_check_sums = Checksums.generate(local_file)
             headers = {
@@ -142,7 +161,9 @@ class ArtifactoryArtifact(ArtifactoryObject):
                             f" content is expected to deploy by checksum"
                         )
                         __LOGGER__.error(message)
-                        raise ArtifactNotFoundError(message, response=error.response) from error
+                        raise ArtifactNotFoundError(
+                            message, response=error.response
+                        ) from error
                     raise
             else:
                 headers["X-Checksum-Deploy"] = "false"
@@ -183,10 +204,14 @@ class ArtifactoryArtifact(ArtifactoryObject):
         resolved_root = destination_root.resolve()
         resolved_path = (resolved_root / relative_path).resolve()
         if not resolved_path.is_relative_to(resolved_root):
-            raise ValueError(f"Artifact path escapes the download destination: {relative_path}")
+            raise ValueError(
+                f"Artifact path escapes the download destination: {relative_path}"
+            )
         return resolved_path
 
-    def _download(self, artifact_path: str, local_directory_path: Path | None = None) -> Path:
+    def _download(
+        self, artifact_path: str, local_directory_path: Path | None = None
+    ) -> Path:
         """Download one artifact file into a local directory."""
         local_filename = artifact_path.split("/")[-1]
 
@@ -215,7 +240,10 @@ class ArtifactoryArtifact(ArtifactoryObject):
         artifact_path_url = quote_artifact_path(artifact_path)
         # Filter out keep-alive new chunks with a filter function
         return filter(
-            lambda chunk: chunk, self._get(f"{artifact_path_url}", stream=True).iter_content(chunk_size=chunk_size)
+            lambda chunk: chunk,
+            self._get(f"{artifact_path_url}", stream=True).iter_content(
+                chunk_size=chunk_size
+            ),
         )
 
     def download(self, artifact_path: str, local_directory_path: str = ".") -> Path:
@@ -246,7 +274,11 @@ class ArtifactoryArtifact(ArtifactoryObject):
         return self._safe_local_path(destination_root, basename)
 
     def list(
-        self, artifact_path: str, recursive: bool = True, depth: int | None = None, list_folders: bool = True
+        self,
+        artifact_path: str,
+        recursive: bool = True,
+        depth: int | None = None,
+        list_folders: bool = True,
     ) -> ArtifactListResponse:
         """List files and folders below an artifact path.
 
@@ -266,8 +298,12 @@ class ArtifactoryArtifact(ArtifactoryObject):
             params = {"deep": int(recursive), "listFolders": int(list_folders)}
             if depth is not None:
                 params.update(depth=depth)
-            response = self._get(f"api/storage/{quote_artifact_path(artifact_path)}?list", params=params)
-            artifact_list: ArtifactListResponse = ArtifactListResponse.model_validate(response.json())
+            response = self._get(
+                f"api/storage/{quote_artifact_path(artifact_path)}?list", params=params
+            )
+            artifact_list: ArtifactListResponse = ArtifactListResponse.model_validate(
+                response.json()
+            )
             return artifact_list
         except ArtifactoryError as error:
             http_response: Response | None = error.response
@@ -306,20 +342,27 @@ class ArtifactoryArtifact(ArtifactoryObject):
         artifact_path = artifact_path.lstrip("/")
         try:
             response = self._get(
-                f"api/storage/{quote_artifact_path(artifact_path)}", params={"properties": ",".join(properties)}
+                f"api/storage/{quote_artifact_path(artifact_path)}",
+                params={"properties": ",".join(properties)},
             )
-            __LOGGER__.debug(f"Properties for artifact {artifact_path} successfully retrieved")
+            __LOGGER__.debug(
+                f"Properties for artifact {artifact_path} successfully retrieved"
+            )
             return ArtifactPropertiesResponse(**response.json())
         except ArtifactoryError as error:
             http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code == 404:
                 raise PropertyNotFoundError(
-                    f"Properties {properties} were not found on artifact {artifact_path}", response=error.response
+                    f"Properties {properties} were not found on artifact {artifact_path}",
+                    response=error.response,
                 ) from error
             raise
 
     def set_properties(
-        self, artifact_path: str, properties: dict[str, builtins.list[str]], recursive: bool = True
+        self,
+        artifact_path: str,
+        properties: dict[str, builtins.list[str]],
+        recursive: bool = True,
     ) -> ArtifactPropertiesResponse:
         """Replace properties on an artifact.
 
@@ -340,9 +383,14 @@ class ArtifactoryArtifact(ArtifactoryObject):
         try:
             self._put(
                 f"api/storage/{quote_artifact_path(artifact_path)}",
-                params={"recursive": int(recursive), "properties": properties_param_str},
+                params={
+                    "recursive": int(recursive),
+                    "properties": properties_param_str,
+                },
             )
-            __LOGGER__.debug(f"Properties for artifact {artifact_path} successfully set")
+            __LOGGER__.debug(
+                f"Properties for artifact {artifact_path} successfully set"
+            )
             return self.properties(artifact_path)
         except ArtifactoryError as error:
             http_response: Response | None = error.response
@@ -352,12 +400,19 @@ class ArtifactoryArtifact(ArtifactoryObject):
                     f"Artifact {artifact_path} does not exist", response=error.response
                 ) from error
             if isinstance(http_response, Response) and http_response.status_code == 400:
-                __LOGGER__.error("A property value includes forbidden special characters")
-                raise BadPropertiesError("A property value includes forbidden special characters")
+                __LOGGER__.error(
+                    "A property value includes forbidden special characters"
+                )
+                raise BadPropertiesError(
+                    "A property value includes forbidden special characters"
+                )
             raise
 
     def update_properties(
-        self, artifact_path: str, properties: dict[str, builtins.list[str]], recursive: bool = True
+        self,
+        artifact_path: str,
+        properties: dict[str, builtins.list[str]],
+        recursive: bool = True,
     ) -> ArtifactPropertiesResponse:
         """Patch properties on an artifact.
 
@@ -377,65 +432,102 @@ class ArtifactoryArtifact(ArtifactoryObject):
                 headers={"Content-Type": "application/json"},
                 json={"props": properties},
             )
-            __LOGGER__.debug(f"Properties for artifact {artifact_path} successfully updated")
+            __LOGGER__.debug(
+                f"Properties for artifact {artifact_path} successfully updated"
+            )
             return self.properties(artifact_path)
         except ArtifactoryError as error:
             http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code == 400:
-                __LOGGER__.error(f"Error updating properties for artifact {artifact_path}")
-                raise ArtifactoryError("Error updating artifact properties", response=error.response) from error
+                __LOGGER__.error(
+                    f"Error updating properties for artifact {artifact_path}"
+                )
+                raise ArtifactoryError(
+                    "Error updating artifact properties", response=error.response
+                ) from error
             raise
 
     def stats(self, artifact_path: str) -> ArtifactStatsResponse:
         """Retrieve download statistics for an artifact."""
         artifact_path = artifact_path.lstrip("/")
         response = self._get(f"api/storage/{quote_artifact_path(artifact_path)}?stats")
-        __LOGGER__.debug(f"Statistics for artifact {artifact_path} successfully retrieved")
+        __LOGGER__.debug(
+            f"Statistics for artifact {artifact_path} successfully retrieved"
+        )
         return ArtifactStatsResponse(**response.json())
 
     @overload
     def copy(
-        self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[False] = False
+        self,
+        artifact_current_path: str,
+        artifact_new_path: str,
+        dryrun: Literal[False] = False,
     ) -> ArtifactInfoResponse: ...
 
     @overload
-    def copy(self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[True]) -> CopyMoveResult: ...
+    def copy(
+        self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[True]
+    ) -> CopyMoveResult: ...
 
     def copy(
         self, artifact_current_path: str, artifact_new_path: str, dryrun: bool = False
     ) -> ArtifactInfoResponse | CopyMoveResult:
         """Copy an artifact or preview the operation with a dry run."""
-        return self._copy_or_move("copy", artifact_current_path, artifact_new_path, dryrun)
+        return self._copy_or_move(
+            "copy", artifact_current_path, artifact_new_path, dryrun
+        )
 
     @overload
     def move(
-        self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[False] = False
+        self,
+        artifact_current_path: str,
+        artifact_new_path: str,
+        dryrun: Literal[False] = False,
     ) -> ArtifactInfoResponse: ...
 
     @overload
-    def move(self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[True]) -> CopyMoveResult: ...
+    def move(
+        self, artifact_current_path: str, artifact_new_path: str, dryrun: Literal[True]
+    ) -> CopyMoveResult: ...
 
     def move(
         self, artifact_current_path: str, artifact_new_path: str, dryrun: bool = False
     ) -> ArtifactInfoResponse | CopyMoveResult:
         """Move an artifact or preview the operation with a dry run."""
-        return self._copy_or_move("move", artifact_current_path, artifact_new_path, dryrun)
+        return self._copy_or_move(
+            "move", artifact_current_path, artifact_new_path, dryrun
+        )
 
     def _copy_or_move(
-        self, operation: Literal["copy", "move"], artifact_current_path: str, artifact_new_path: str, dryrun: bool
+        self,
+        operation: Literal["copy", "move"],
+        artifact_current_path: str,
+        artifact_new_path: str,
+        dryrun: bool,
     ) -> ArtifactInfoResponse | CopyMoveResult:
         """Run a copy or move operation and validate its server messages."""
         current_path = artifact_current_path.lstrip("/")
         new_path = artifact_new_path.lstrip("/")
         response = self._post(
-            f"api/{operation}/{quote_artifact_path(current_path)}", params={"to": f"/{new_path}", "dry": int(dryrun)}
+            f"api/{operation}/{quote_artifact_path(current_path)}",
+            params={"to": f"/{new_path}", "dry": int(dryrun)},
         )
-        result = CopyMoveResult.model_validate(response.json()) if response.content else CopyMoveResult(messages=[])
-        error_messages = [message.message for message in result.messages if message.level.upper() == "ERROR"]
+        result = (
+            CopyMoveResult.model_validate(response.json())
+            if response.content
+            else CopyMoveResult(messages=[])
+        )
+        error_messages = [
+            message.message
+            for message in result.messages
+            if message.level.upper() == "ERROR"
+        ]
         if error_messages:
             raise ArtifactoryError("; ".join(error_messages), response=response)
         past_tense = "copied" if operation == "copy" else "moved"
-        __LOGGER__.debug(f"Artifact {current_path} successfully {past_tense} to {new_path}")
+        __LOGGER__.debug(
+            f"Artifact {current_path} successfully {past_tense} to {new_path}"
+        )
         if dryrun:
             return result
         return self.info(new_path)

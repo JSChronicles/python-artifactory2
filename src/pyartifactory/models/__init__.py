@@ -61,10 +61,15 @@ from .search import AqlRange, AqlResult, DependencyBuild, DependencyBuildsResult
 from .user import BaseUserModel, NewUser, SimpleUser, User, UserResponse
 
 AnyRepositoryResponse = Union[
-    LocalRepositoryResponse, VirtualRepositoryResponse, RemoteRepositoryResponse, FederatedRepositoryResponse
+    LocalRepositoryResponse,
+    VirtualRepositoryResponse,
+    RemoteRepositoryResponse,
+    FederatedRepositoryResponse,
 ]
 
-AnyRepository = Union[LocalRepository, VirtualRepository, RemoteRepository, FederatedRepository]
+AnyRepository = Union[
+    LocalRepository, VirtualRepository, RemoteRepository, FederatedRepository
+]
 AnyPermission = PermissionV2
 
 __all__ = [

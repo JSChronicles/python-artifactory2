@@ -14,7 +14,9 @@ from pydantic.alias_generators import to_camel
 class _RepositoryModel(BaseModel):
     """Expose Pythonic attributes while preserving JFrog wire keys."""
 
-    model_config = ConfigDict(alias_generator=to_camel, validate_by_alias=True, validate_by_name=True)
+    model_config = ConfigDict(
+        alias_generator=to_camel, validate_by_alias=True, validate_by_name=True
+    )
 
 
 class PackageTypeEnum(str, Enum):
@@ -177,7 +179,9 @@ class LocalRepository(BaseRepositoryModel):
     max_unique_snapshots: int = 0
     max_unique_tags: int = 0
     debian_trivial_layout: bool = False
-    snapshot_version_behavior: SnapshotVersionBehavior = SnapshotVersionBehavior.non_unique
+    snapshot_version_behavior: SnapshotVersionBehavior = (
+        SnapshotVersionBehavior.non_unique
+    )
     suppress_pom_consistency_checks: bool = False
     blacked_out: bool = False
     xray_index: bool = False
@@ -226,7 +230,9 @@ class VirtualRepository(BaseRepositoryModel):
     artifactory_requests_can_retrieve_remote_artifacts: bool = False
     debian_trivial_layout: bool = False
     key_pair: Optional[str] = None
-    pom_repository_references_cleanup_policy: PomRepoRefCleanupPolicy = PomRepoRefCleanupPolicy.discard_active_reference
+    pom_repository_references_cleanup_policy: PomRepoRefCleanupPolicy = (
+        PomRepoRefCleanupPolicy.discard_active_reference
+    )
     default_deployment_repo: Optional[str] = None
     force_maven_authentication: bool = False
     external_dependencies_enabled: bool = False
@@ -351,7 +357,9 @@ class FederatedBaseRepostoryModel(BaseRepositoryModel):
     max_unique_snapshots: int = 0
     max_unique_tags: int = 0
     debian_trivial_layout: bool = False
-    snapshot_version_behavior: SnapshotVersionBehavior = SnapshotVersionBehavior.non_unique
+    snapshot_version_behavior: SnapshotVersionBehavior = (
+        SnapshotVersionBehavior.non_unique
+    )
     suppress_pom_consistency_checks: bool = False
     blacked_out: bool = False
     xray_index: bool = False

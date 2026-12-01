@@ -5,7 +5,11 @@ from __future__ import annotations
 import builtins
 import logging
 
-from pyartifactory.exception import ArtifactoryError, UserAlreadyExistsError, UserNotFoundError
+from pyartifactory.exception import (
+    ArtifactoryError,
+    UserAlreadyExistsError,
+    UserNotFoundError,
+)
 from pyartifactory.models.user import NewUser, SimpleUser, User, UserResponse
 from pyartifactory.objects.object import ArtifactoryObject
 from pyartifactory.utils import quote_path_segment
@@ -26,7 +30,9 @@ class ArtifactoryUser(ArtifactoryObject):
             response = self._post(self._uri, json=data)
         except ArtifactoryError as error:
             if error.status_code == 409:
-                raise UserAlreadyExistsError(f"User {user.name} already exists", response=error.response) from error
+                raise UserAlreadyExistsError(
+                    f"User {user.name} already exists", response=error.response
+                ) from error
             raise
         __LOGGER__.debug(f"User {user.name} successfully created")
         return UserResponse.model_validate(response.json())
@@ -38,7 +44,9 @@ class ArtifactoryUser(ArtifactoryObject):
             response = self._get(f"{self._uri}/{encoded_name}")
         except ArtifactoryError as error:
             if error.status_code == 404:
-                raise UserNotFoundError(f"User {name} does not exist", response=error.response) from error
+                raise UserNotFoundError(
+                    f"User {name} does not exist", response=error.response
+                ) from error
             raise
         __LOGGER__.debug(f"User {name} found")
         return UserResponse.model_validate(response.json())
@@ -52,7 +60,10 @@ class ArtifactoryUser(ArtifactoryObject):
             if cursor:
                 params["cursor"] = cursor
             response_data = self._get(self._uri, params=params).json()
-            users.extend(SimpleUser.model_validate(user) for user in response_data.get("users", []))
+            users.extend(
+                SimpleUser.model_validate(user)
+                for user in response_data.get("users", [])
+            )
             cursor = response_data.get("cursor")
             if not cursor:
                 break
@@ -103,7 +114,9 @@ class ArtifactoryUser(ArtifactoryObject):
             self._delete(f"{self._uri}/{quote_path_segment(name)}")
         except ArtifactoryError as error:
             if error.status_code == 404:
-                raise UserNotFoundError(f"User {name} does not exist", response=error.response) from error
+                raise UserNotFoundError(
+                    f"User {name} does not exist", response=error.response
+                ) from error
             raise
         __LOGGER__.debug(f"User {name} successfully deleted")
 
@@ -113,6 +126,8 @@ class ArtifactoryUser(ArtifactoryObject):
             self._post(f"{self._uri}/{quote_path_segment(name)}/unlock")
         except ArtifactoryError as error:
             if error.status_code == 404:
-                raise UserNotFoundError(f"User {name} does not exist", response=error.response) from error
+                raise UserNotFoundError(
+                    f"User {name} does not exist", response=error.response
+                ) from error
             raise
         __LOGGER__.debug(f"User {name} successfully unlocked")

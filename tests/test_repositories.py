@@ -4,7 +4,11 @@ import pytest
 import responses
 
 from pyartifactory import ArtifactoryRepository
-from pyartifactory.exception import ArtifactoryError, RepositoryAlreadyExistsError, RepositoryNotFoundError
+from pyartifactory.exception import (
+    ArtifactoryError,
+    RepositoryAlreadyExistsError,
+    RepositoryNotFoundError,
+)
 from pyartifactory.models import (
     AuthModel,
     FederatedRepository,
@@ -21,17 +25,31 @@ from pyartifactory.models import (
 URL = "http://localhost:8080/artifactory"
 AUTH = ("user", "password_or_apiKey")
 
-SIMPLE_REPOSITORY = SimpleRepository(key="test_repository", type="local", url="some-url", package_type="docker")
+SIMPLE_REPOSITORY = SimpleRepository(
+    key="test_repository", type="local", url="some-url", package_type="docker"
+)
 LOCAL_REPOSITORY = LocalRepository(key="test_local_repository")
 LOCAL_REPOSITORY_RESPONSE = LocalRepositoryResponse(key="test_local_repository")
-UPDATED_LOCAL_REPOSITORY = LocalRepository(key="test_local_repository", description="updated")
-UPDATED_LOCAL_REPOSITORY_RESPONSE = LocalRepositoryResponse(key="test_local_repository", description="updated")
+UPDATED_LOCAL_REPOSITORY = LocalRepository(
+    key="test_local_repository", description="updated"
+)
+UPDATED_LOCAL_REPOSITORY_RESPONSE = LocalRepositoryResponse(
+    key="test_local_repository", description="updated"
+)
 VIRTUAL_REPOSITORY = VirtualRepository(key="test_virtual_repository")
 VIRTUAL_REPOSITORY_RESPONSE = VirtualRepositoryResponse(key="test_virtual_repository")
-UPDATED_VIRTUAL_REPOSITORY = VirtualRepository(key="test_virtual_repository", description="updated")
-UPDATED_VIRTUAL_REPOSITORY_RESPONSE = VirtualRepositoryResponse(key="test_virtual_repository", description="updated")
-REMOTE_REPOSITORY = RemoteRepository(key="test_remote_repository", url="http://test-url.com")
-REMOTE_REPOSITORY_RESPONSE = RemoteRepositoryResponse(key="test_remote_repository", url="http://test-url.com")
+UPDATED_VIRTUAL_REPOSITORY = VirtualRepository(
+    key="test_virtual_repository", description="updated"
+)
+UPDATED_VIRTUAL_REPOSITORY_RESPONSE = VirtualRepositoryResponse(
+    key="test_virtual_repository", description="updated"
+)
+REMOTE_REPOSITORY = RemoteRepository(
+    key="test_remote_repository", url="http://test-url.com"
+)
+REMOTE_REPOSITORY_RESPONSE = RemoteRepositoryResponse(
+    key="test_remote_repository", url="http://test-url.com"
+)
 UPDATED_REMOTE_REPOSITORY = RemoteRepository(
     key="test_remote_repository", url="http://test-url.com", description="updated"
 )
@@ -53,7 +71,9 @@ FEDERATED_REPOSITORY_RESPONSE = FederatedRepositoryResponse(
 
 def test_repository_model_serializes_environments() -> None:
     """Include project environments in repository configuration payloads."""
-    repository = LocalRepository(key="project-repository", project_key="PROJ", environments=["DEV", "PROD"])
+    repository = LocalRepository(
+        key="project-repository", project_key="PROJ", environments=["DEV", "PROD"]
+    )
 
     assert repository.model_dump()["environments"] == ["DEV", "PROD"]
 
@@ -149,7 +169,9 @@ def test_create_federated_repository_fail_if_repository_already_exists():
 
 @responses.activate
 def test_create_local_repository_success():
-    responses.add(responses.GET, f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.GET, f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}", status=404
+    )
     responses.add(
         responses.PUT,
         f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}",
@@ -172,7 +194,9 @@ def test_create_local_repository_success():
 
 @responses.activate
 def test_create_virtual_repository_repo_success():
-    responses.add(responses.GET, f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.GET, f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}", status=404
+    )
     responses.add(
         responses.PUT,
         f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}",
@@ -194,7 +218,9 @@ def test_create_virtual_repository_repo_success():
 
 @responses.activate
 def test_create_remote_repository_success():
-    responses.add(responses.GET, f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.GET, f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}", status=404
+    )
     responses.add(
         responses.PUT,
         f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}",
@@ -216,7 +242,9 @@ def test_create_remote_repository_success():
 
 @responses.activate
 def test_create_federated_repository_success():
-    responses.add(responses.GET, f"{URL}/api/repositories/{FEDERATED_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.GET, f"{URL}/api/repositories/{FEDERATED_REPOSITORY.key}", status=404
+    )
     responses.add(
         responses.PUT,
         f"{URL}/api/repositories/{FEDERATED_REPOSITORY.key}",
@@ -238,7 +266,9 @@ def test_create_federated_repository_success():
 
 @responses.activate
 def test_get_local_repository_error_not_found():
-    responses.add(responses.GET, f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.GET, f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}", status=404
+    )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
@@ -307,7 +337,12 @@ def test_get_federated_repository_success():
 
 @responses.activate
 def test_list_repositories_success():
-    responses.add(responses.GET, f"{URL}/api/repositories", json=[SIMPLE_REPOSITORY.model_dump()], status=200)
+    responses.add(
+        responses.GET,
+        f"{URL}/api/repositories",
+        json=[SIMPLE_REPOSITORY.model_dump()],
+        status=200,
+    )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     repositories = artifactory_repo.list()
@@ -317,7 +352,9 @@ def test_list_repositories_success():
 
 @responses.activate
 def test_update_local_repository_fail_if_repo_not_found():
-    responses.add(responses.GET, f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.GET, f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}", status=404
+    )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
@@ -326,7 +363,9 @@ def test_update_local_repository_fail_if_repo_not_found():
 
 @responses.activate
 def test_update_virtual_repository_fail_if_repo_not_found():
-    responses.add(responses.GET, f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.GET, f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}", status=404
+    )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
@@ -335,7 +374,9 @@ def test_update_virtual_repository_fail_if_repo_not_found():
 
 @responses.activate
 def test_update_remote_repository_fail_if_repo_not_found():
-    responses.add(responses.GET, f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.GET, f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}", status=404
+    )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
@@ -344,7 +385,9 @@ def test_update_remote_repository_fail_if_repo_not_found():
 
 @responses.activate
 def test_update_federated_repository_fail_if_repo_not_found():
-    responses.add(responses.GET, f"{URL}/api/repositories/{FEDERATED_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.GET, f"{URL}/api/repositories/{FEDERATED_REPOSITORY.key}", status=404
+    )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(RepositoryNotFoundError):
@@ -360,7 +403,11 @@ def test_update_local_repository_success():
         status=200,
     )
 
-    responses.add(responses.POST, f"{URL}/api/repositories/{UPDATED_LOCAL_REPOSITORY.key}", status=200)
+    responses.add(
+        responses.POST,
+        f"{URL}/api/repositories/{UPDATED_LOCAL_REPOSITORY.key}",
+        status=200,
+    )
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{UPDATED_LOCAL_REPOSITORY.key}",
@@ -383,7 +430,11 @@ def test_update_virtual_repository_success():
         status=200,
     )
 
-    responses.add(responses.POST, f"{URL}/api/repositories/{UPDATED_VIRTUAL_REPOSITORY.key}", status=200)
+    responses.add(
+        responses.POST,
+        f"{URL}/api/repositories/{UPDATED_VIRTUAL_REPOSITORY.key}",
+        status=200,
+    )
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{UPDATED_VIRTUAL_REPOSITORY.key}",
@@ -404,7 +455,11 @@ def test_update_remote_repository_success():
         status=200,
     )
 
-    responses.add(responses.POST, f"{URL}/api/repositories/{UPDATED_REMOTE_REPOSITORY.key}", status=200)
+    responses.add(
+        responses.POST,
+        f"{URL}/api/repositories/{UPDATED_REMOTE_REPOSITORY.key}",
+        status=200,
+    )
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{UPDATED_REMOTE_REPOSITORY.key}",
@@ -425,7 +480,11 @@ def test_update_federated_repository_success():
         status=200,
     )
 
-    responses.add(responses.POST, f"{URL}/api/repositories/{UPDATED_FEDERATED_REPOSITORY.key}", status=200)
+    responses.add(
+        responses.POST,
+        f"{URL}/api/repositories/{UPDATED_FEDERATED_REPOSITORY.key}",
+        status=200,
+    )
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{UPDATED_FEDERATED_REPOSITORY.key}",
@@ -439,7 +498,9 @@ def test_update_federated_repository_success():
 
 @responses.activate
 def test_delete_repo_fail_if_repo_not_found():
-    responses.add(responses.DELETE, f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}", status=404)
+    responses.add(
+        responses.DELETE, f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}", status=404
+    )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
 
@@ -449,6 +510,8 @@ def test_delete_repo_fail_if_repo_not_found():
 
 @responses.activate
 def test_delete_repo_success():
-    responses.add(responses.DELETE, f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}", status=204)
+    responses.add(
+        responses.DELETE, f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}", status=204
+    )
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
     artifactory_repo.delete(VIRTUAL_REPOSITORY.key)

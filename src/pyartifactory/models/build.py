@@ -154,7 +154,11 @@ class BuildDeleteRequest(BuildModel):
         """Require build numbers or the all-builds flag."""
         if self.build_numbers or self.delete_all:
             return self
-        raise PydanticCustomError("request_schema_error", "Either build_numbers or delete_all must be specified", None)
+        raise PydanticCustomError(
+            "request_schema_error",
+            "Either build_numbers or delete_all must be specified",
+            None,
+        )
 
 
 class BuildDiffResponseDetail(BuildModel):
@@ -170,7 +174,9 @@ class BuildDiffResponse(BuildModel):
     """Contains artifact, dependency, and property build differences."""
 
     artifacts: BuildDiffResponseDetail = Field(default_factory=BuildDiffResponseDetail)
-    dependencies: BuildDiffResponseDetail = Field(default_factory=BuildDiffResponseDetail)
+    dependencies: BuildDiffResponseDetail = Field(
+        default_factory=BuildDiffResponseDetail
+    )
     properties: BuildDiffResponseDetail = Field(default_factory=BuildDiffResponseDetail)
 
 
@@ -188,7 +194,9 @@ class BuildError(BuildModel):
 
     def to_error_message(self) -> str:
         """Format all build errors as a readable message."""
-        return "\n".join(f"Error status: {error.status} - {error.message}" for error in self.errors)
+        return "\n".join(
+            f"Error status: {error.status} - {error.message}" for error in self.errors
+        )
 
 
 class LicenseControl(BuildModel):

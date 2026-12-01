@@ -27,7 +27,9 @@ class ArtifactorySearch(ArtifactoryObject):
         """
         if not query.strip():
             raise ValueError("AQL query must not be empty")
-        response = self._post("api/search/aql", data=query, headers={"Content-Type": "text/plain"})
+        response = self._post(
+            "api/search/aql", data=query, headers={"Content-Type": "text/plain"}
+        )
         return AqlResult.model_validate(response.json())
 
     def dependency_builds(self, sha1: str) -> DependencyBuildsResult:

@@ -29,7 +29,11 @@ class ArtifactorySecurity(ArtifactoryObject):
         return PasswordModel(**response.json())
 
     def create_access_token(
-        self, user_name: str, expires_in: int = 3600, refreshable: bool = False, scope: str = "applied-permissions/user"
+        self,
+        user_name: str,
+        expires_in: int = 3600,
+        refreshable: bool = False,
+        scope: str = "applied-permissions/user",
     ) -> AccessTokenModel:
         """Create an Artifactory access token.
 
@@ -46,11 +50,20 @@ class ArtifactorySecurity(ArtifactoryObject):
         Raises:
             InvalidTokenDataError: If Artifactory rejects the token request.
         """
-        payload = {"username": user_name, "expires_in": expires_in, "refreshable": refreshable, "scope": scope}
-        response = self._post(f"access/api/v1/{self._tokens_uri}", data=payload, raise_for_status=False)
+        payload = {
+            "username": user_name,
+            "expires_in": expires_in,
+            "refreshable": refreshable,
+            "scope": scope,
+        }
+        response = self._post(
+            f"access/api/v1/{self._tokens_uri}", data=payload, raise_for_status=False
+        )
         if response.ok:
             return AccessTokenModel(**response.json())
-        raise InvalidTokenDataError(self._token_error_message(response), response=response)
+        raise InvalidTokenDataError(
+            self._token_error_message(response), response=response
+        )
 
     @staticmethod
     def _token_error_message(response: Response) -> str:
@@ -64,7 +77,11 @@ class ArtifactorySecurity(ArtifactoryObject):
             if isinstance(description, str) and description.strip():
                 return description
         response_text = " ".join(response.text.split())
-        return response_text[:500] if response_text else f"Token request failed with HTTP {response.status_code}"
+        return (
+            response_text[:500]
+            if response_text
+            else f"Token request failed with HTTP {response.status_code}"
+        )
 
     def revoke_access_token(self, token: str) -> bool:
         """Revoke an Artifactory access token.
@@ -78,7 +95,9 @@ class ArtifactorySecurity(ArtifactoryObject):
         """
 
         response = self._delete(
-            f"access/api/v1/{self._tokens_uri}/revoke", data={"token": token}, raise_for_status=False
+            f"access/api/v1/{self._tokens_uri}/revoke",
+            data={"token": token},
+            raise_for_status=False,
         )
         if response.ok:
             __LOGGER__.debug("Token revoked successfully, or token did not exist")

@@ -19,14 +19,18 @@ def test_api_key_model_uses_snake_case_attribute_and_jfrog_alias() -> None:
 
     assert api_key.api_key.get_secret_value() == "test_api_key"
     assert not hasattr(api_key, "apiKey")
-    assert api_key.model_dump(by_alias=True)["apiKey"].get_secret_value() == "test_api_key"
+    assert (
+        api_key.model_dump(by_alias=True)["apiKey"].get_secret_value() == "test_api_key"
+    )
 
 
 @responses.activate
 def test_get_encrypted_password():
     data = PASSWORD.model_dump()
     data["password"] = PASSWORD.password.get_secret_value()
-    responses.add(responses.GET, f"{URL}/api/security/encryptedPassword", json=data, status=200)
+    responses.add(
+        responses.GET, f"{URL}/api/security/encryptedPassword", json=data, status=200
+    )
 
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
     enc_pass = artifactory_security.get_encrypted_password()
@@ -97,25 +101,36 @@ def test_create_access_token():
     )
 
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
-    access_token = artifactory_security.create_access_token(user_name="my-username", expires_in=3600, refreshable=False)
+    access_token = artifactory_security.create_access_token(
+        user_name="my-username", expires_in=3600, refreshable=False
+    )
     assert access_token.scope == "applied-permissions/user"
 
 
 @responses.activate
 def test_create_access_token_preserves_plain_text_error() -> None:
     responses.add(
-        responses.POST, f"{PLATFORM_URL}/access/api/v1/tokens", status=503, body="identity service unavailable"
+        responses.POST,
+        f"{PLATFORM_URL}/access/api/v1/tokens",
+        status=503,
+        body="identity service unavailable",
     )
 
-    with pytest.raises(InvalidTokenDataError, match="identity service unavailable") as exc_info:
-        ArtifactorySecurity(AuthModel(url=URL, auth=AUTH)).create_access_token(user_name="my-username")
+    with pytest.raises(
+        InvalidTokenDataError, match="identity service unavailable"
+    ) as exc_info:
+        ArtifactorySecurity(AuthModel(url=URL, auth=AUTH)).create_access_token(
+            user_name="my-username"
+        )
 
     assert exc_info.value.status_code == 503
 
 
 @responses.activate
 def test_revoke_access_token_success():
-    responses.add(responses.DELETE, f"{PLATFORM_URL}/access/api/v1/tokens/revoke", status=200)
+    responses.add(
+        responses.DELETE, f"{PLATFORM_URL}/access/api/v1/tokens/revoke", status=200
+    )
 
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
     result = artifactory_security.revoke_access_token(token="my-token")  # noqa: S106
@@ -124,7 +139,9 @@ def test_revoke_access_token_success():
 
 @responses.activate
 def test_revoke_access_token_fail_no_token_provided():
-    responses.add(responses.DELETE, f"{PLATFORM_URL}/access/api/v1/tokens/revoke", status=400)
+    responses.add(
+        responses.DELETE, f"{PLATFORM_URL}/access/api/v1/tokens/revoke", status=400
+    )
 
     artifactory_security = ArtifactorySecurity(AuthModel(url=URL, auth=AUTH))
     result = artifactory_security.revoke_access_token(token="my-token")  # noqa: S106

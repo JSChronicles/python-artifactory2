@@ -117,6 +117,7 @@ Access-token creation and revocation continue to use `/access/api/v1/tokens` bec
 #### Basic authentication
 ```python
 from pyartifactory import Artifactory
+
 art = Artifactory(
     url="https://example.jfrog.io/artifactory",
     platform_url="https://example.jfrog.io",
@@ -127,6 +128,7 @@ art = Artifactory(
 #### Authentication with access token
 ```python
 from pyartifactory import Artifactory
+
 art = Artifactory(url="ARTIFACTORY_URL", access_token="your-access-token")
 ```
 
@@ -185,8 +187,8 @@ Here, `user` and `group` are models. `art.users` and `art.groups` are the object
 Fetching returns a model. You can edit it locally and explicitly decide when to send the change:
 
 ```python
-user = art.users.get("sam")       # GET request; returns a UserResponse model
-user.email = "new@example.com"   # Local change only; Artifactory is unchanged
+user = art.users.get("sam")  # GET request; returns a UserResponse model
+user.email = "new@example.com"  # Local change only; Artifactory is unchanged
 
 updated_user = art.users.update(user)  # PATCH request; Artifactory is updated
 ```
@@ -202,16 +204,14 @@ from pyartifactory import Artifactory
 from pyartifactory.models import NewUser
 
 production = Artifactory(
-    url="https://company.jfrog.io/artifactory",
-    access_token="production-token",
+    url="https://company.jfrog.io/artifactory", access_token="production-token"
 )
 testing = Artifactory(
-    url="https://company-test.jfrog.io/artifactory",
-    access_token="testing-token",
+    url="https://company-test.jfrog.io/artifactory", access_token="testing-token"
 )
 
 new_user = NewUser(name="sam", email="sam@example.com", password="initial-password")
-testing.users.create(new_user)     # Clearly targets testing
+testing.users.create(new_user)  # Clearly targets testing
 # production.users.create(new_user)  # The same data could target production instead
 ```
 
@@ -223,14 +223,25 @@ Specify a local cert to use as client side certificate
 
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), cert="/path_to_file/server.pem")
+
+art = Artifactory(
+    url="ARTIFACTORY_URL",
+    auth=("USERNAME", "PASSWORD_OR_API_KEY"),
+    cert="/path_to_file/server.pem",
+)
 ```
 
 Specify a local cert to use as custom CA certificate
 
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), verify="/path_to_file/ca.pem", cert="/path_to_file/server.pem")
+
+art = Artifactory(
+    url="ARTIFACTORY_URL",
+    auth=("USERNAME", "PASSWORD_OR_API_KEY"),
+    verify="/path_to_file/ca.pem",
+    cert="/path_to_file/server.pem",
+)
 ```
 
 > `verify` and `cert` configure certificates for distinct purposes. `verify` determines SSL/TLS certificate validation for the server, while `cert` supplies a client certificate for mutual authentication, as required by the server. You can use either one or both parameters as needed.
@@ -239,7 +250,10 @@ Disable host cert verification
 
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), verify=False)
+
+art = Artifactory(
+    url="ARTIFACTORY_URL", auth=("USERNAME", "PASSWORD_OR_API_KEY"), verify=False
+)
 ```
 
 > `verify` can be also set as a boolean to enable/disable SSL host verification.
@@ -250,7 +264,10 @@ Use timeout option to limit connect and read timeout in case the artifactory ser
 
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'), timeout=60)
+
+art = Artifactory(
+    url="ARTIFACTORY_URL", auth=("USERNAME", "PASSWORD_OR_API_KEY"), timeout=60
+)
 ```
 
 > `timeout` is None by default.
@@ -262,7 +279,8 @@ art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY')
 First, you need to create a new Artifactory object.
 ```python
 from pyartifactory import Artifactory
-art = Artifactory(url="ARTIFACTORY_URL", auth=('USERNAME','PASSWORD_OR_API_KEY'))
+
+art = Artifactory(url="ARTIFACTORY_URL", auth=("USERNAME", "PASSWORD_OR_API_KEY"))
 ```
 
 Get the list of users:
@@ -341,7 +359,9 @@ art.security.get_api_key(             art.security.regenerate_api_key(      art.
 
 Create an access token:
 ```python
-token = art.security.create_access_token(user_name='artifactory_user', refreshable=True, scope="applied-permissions/user")
+token = art.security.create_access_token(
+    user_name="artifactory_user", refreshable=True, scope="applied-permissions/user"
+)
 ```
 
 Revoke an existing revocable token:
@@ -369,7 +389,7 @@ from pyartifactory.models import (
     LocalRepository,
     VirtualRepository,
     RemoteRepository,
-    FederatedRepository
+    FederatedRepository,
 )
 
 # Create local repo
@@ -434,8 +454,7 @@ permission = Permission(
             ),
             targets={
                 "test_repository": PermissionTarget(
-                    include_patterns=["**"],
-                    exclude_patterns=[],
+                    include_patterns=["**"], exclude_patterns=[]
                 )
             },
         )
@@ -465,21 +484,27 @@ artifact_info = art.artifacts.info("<ARTIFACT_PATH_IN_ARTIFACTORY>")
 #### Deploy an artifact
 
 ```python
-artifact = art.artifacts.deploy("<LOCAL_FILE_LOCATION>", "<ARTIFACT_PATH_IN_ARTIFACTORY>")
+artifact = art.artifacts.deploy(
+    "<LOCAL_FILE_LOCATION>", "<ARTIFACT_PATH_IN_ARTIFACTORY>"
+)
 # artifact = art.artifacts.deploy("Desktop/myNewFile.txt", "my-repository/my/new/artifact/directory/file.txt")
 ```
 
 #### Deploy an artifact with properties
 
 ```python
-artifact = art.artifacts.deploy("<LOCAL_FILE_LOCATION>", "<ARTIFACT_PATH_IN_ARTIFACTORY>", "<PROPERTIES>")
+artifact = art.artifacts.deploy(
+    "<LOCAL_FILE_LOCATION>", "<ARTIFACT_PATH_IN_ARTIFACTORY>", "<PROPERTIES>"
+)
 # artifact = art.artifacts.deploy("Desktop/myNewFile.txt", "my-repository/my/new/artifact/directory/file.txt", {"retention": ["30"]})
 ```
 
 #### Deploy an artifact by checksums
 
 ```python
-artifact = art.artifacts.deploy("<LOCAL_FILE_LOCATION>", "<ARTIFACT_PATH_IN_ARTIFACTORY>", checksum_enabled=True)
+artifact = art.artifacts.deploy(
+    "<LOCAL_FILE_LOCATION>", "<ARTIFACT_PATH_IN_ARTIFACTORY>", checksum_enabled=True
+)
 # artifact = art.artifacts.deploy("Desktop/myNewFile.txt", "my-repository/my/new/artifact/directory/file.txt", checksums=True)
 ```
 Deploy an artifact to the specified destination by checking if the artifact content already exists in Artifactory.
@@ -493,7 +518,9 @@ Otherwise, a 404 error is returned to indicate that content upload is expected i
 
 #### Download an artifact
 ```python
-artifact = art.artifacts.download("<ARTIFACT_PATH_IN_ARTIFACTORY>", "<LOCAL_DIRECTORY_PATH>")
+artifact = art.artifacts.download(
+    "<ARTIFACT_PATH_IN_ARTIFACTORY>", "<LOCAL_DIRECTORY_PATH>"
+)
 # artifact = art.artifacts.download("my-artifactory-repository/my/new/artifact/file.txt", "Desktop/my/local/directory")
 # The artifact location is returned by the download method
 # If you have not set a <LOCAL_DIRECTORY_PATH>, the artifact will be downloaded in the current directory
@@ -509,9 +536,13 @@ artifacts = art.artifacts.list("<ARTIFACT_PATH_IN_ARTIFACTORY>")
 
 #### Retrieve artifact properties
 ```python
-artifact_properties = art.artifacts.properties("<ARTIFACT_PATH_IN_ARTIFACTORY>")  # returns all properties
+artifact_properties = art.artifacts.properties(
+    "<ARTIFACT_PATH_IN_ARTIFACTORY>"
+)  # returns all properties
 # artifact_properties = art.artifacts.properties("my-repository/my/new/artifact/directory/file.txt")
-artifact_properties = art.artifacts.properties("<ARTIFACT_PATH_IN_ARTIFACTORY>", ["prop1", "prop2"])  # returns specific properties
+artifact_properties = art.artifacts.properties(
+    "<ARTIFACT_PATH_IN_ARTIFACTORY>", ["prop1", "prop2"]
+)  # returns specific properties
 artifact_properties.properties["prop1"]  # ["value1", "value1-bis"]
 ```
 
@@ -535,7 +566,9 @@ artifact_stats = art.artifacts.stats("<ARTIFACT_PATH_IN_ARTIFACTORY>")
 
 #### Copy artifact to a new location
 ```python
-artifact = art.artifacts.copy("<CURRENT_ARTIFACT_PATH_IN_ARTIFACTORY>","<NEW_ARTIFACT_PATH_IN_ARTIFACTORY>")
+artifact = art.artifacts.copy(
+    "<CURRENT_ARTIFACT_PATH_IN_ARTIFACTORY>", "<NEW_ARTIFACT_PATH_IN_ARTIFACTORY>"
+)
 
 # Preview the operation without changing Artifactory.
 preview = art.artifacts.copy(
@@ -548,7 +581,9 @@ preview = art.artifacts.copy(
 
 #### Move artifact to a new location
 ```python
-artifact = art.artifacts.move("<CURRENT_ARTIFACT_PATH_IN_ARTIFACTORY>","<NEW_ARTIFACT_PATH_IN_ARTIFACTORY>")
+artifact = art.artifacts.move(
+    "<CURRENT_ARTIFACT_PATH_IN_ARTIFACTORY>", "<NEW_ARTIFACT_PATH_IN_ARTIFACTORY>"
+)
 
 # Dry runs return CopyMoveResult and do not read a nonexistent destination.
 preview = art.artifacts.move(
@@ -618,7 +653,9 @@ Note: optional BuildProperties can be used to query the correct build info of in
 
 ```python
 build_properties = BuildProperties(diff="<older_build>")
-build_info: BuildInfo = art.builds.get("<build_name>", "<build_number>", properties=build_properties)
+build_info: BuildInfo = art.builds.get(
+    "<build_name>", "<build_number>", properties=build_properties
+)
 # build_info contains diff between <build_number> and <older_build>
 ```
 
@@ -626,21 +663,31 @@ build_info: BuildInfo = art.builds.get("<build_name>", "<build_number>", propert
 ```python
 # started is the earliest build time to return
 build_properties = BuildProperties(started="<yyyy-MM-dd'T'HH:mm:ss.SSSZ>")
-build_info: BuildInfo = art.builds.get("<build_name>", "<build_number>", properties=build_properties)
+build_info: BuildInfo = art.builds.get(
+    "<build_name>", "<build_number>", properties=build_properties
+)
 ```
 
 #### Create build
 
 ```python
-build_create_request = BuildCreateRequest(name="<build_name>", number="<build_number>", started="<Build start time in the format of yyyy-MM-dd'T'HH:mm:ss.SSSZ>")
+build_create_request = BuildCreateRequest(
+    name="<build_name>",
+    number="<build_number>",
+    started="<Build start time in the format of yyyy-MM-dd'T'HH:mm:ss.SSSZ>",
+)
 art.builds.create(build_create_request)
 ```
 
 
 #### Promote a build
 ```python
-build_promote_request = BuildPromotionRequest(source_repo="<source-jfrog-repo>", target_repo="<target-jfrog-repo>")
-promote_build: BuildPromotionResult = art.builds.promote("<build_name>", "<build_number>", build_promote_request)
+build_promote_request = BuildPromotionRequest(
+    source_repo="<source-jfrog-repo>", target_repo="<target-jfrog-repo>"
+)
+promote_build: BuildPromotionResult = art.builds.promote(
+    "<build_name>", "<build_number>", build_promote_request
+)
 ```
 
 #### Delete one or more builds
@@ -665,7 +712,9 @@ art.builds.rename("<build_name>", "<new_build_name>")
 
 #### Get differences between two builds
 ```python
-build_diffs: BuildDiffResponse = art.builds.diff("<build_name>", "<build_number>", "<older_build_number>")
+build_diffs: BuildDiffResponse = art.builds.diff(
+    "<build_name>", "<build_number>", "<older_build_number>"
+)
 ```
 
 

@@ -16,7 +16,9 @@ from pydantic.alias_generators import to_camel
 class _ArtifactModel(BaseModel):
     """Expose Pythonic attributes while preserving JFrog wire keys."""
 
-    model_config = ConfigDict(alias_generator=to_camel, validate_by_alias=True, validate_by_name=True)
+    model_config = ConfigDict(
+        alias_generator=to_camel, validate_by_alias=True, validate_by_name=True
+    )
 
 
 class Checksums(_ArtifactModel):

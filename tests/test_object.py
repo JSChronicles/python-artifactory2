@@ -17,7 +17,9 @@ def test_get_artifact_folder_info_timeout(mocker) -> None:
     """Pass the configured timeout to the shared request method."""
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH, timeout=1))
     artifactory.session = mocker.MagicMock()
-    mocker.patch("pyartifactory.models.artifact.ArtifactFolderInfoResponse.model_validate")
+    mocker.patch(
+        "pyartifactory.models.artifact.ArtifactFolderInfoResponse.model_validate"
+    )
     artifactory.info("ARTIFACT_REPO")
     assert artifactory.session.request.call_args.kwargs["timeout"] == 1
 
@@ -27,7 +29,9 @@ def test_bearer_auth_preserves_caller_headers() -> None:
     session = MagicMock(spec=Session)
     response = session.request.return_value
     headers = {"X-Request-ID": "request-id"}
-    artifactory = ArtifactoryObject(AuthModel(url=f"{URL}/", access_token="secret"), session)
+    artifactory = ArtifactoryObject(
+        AuthModel(url=f"{URL}/", access_token="secret"), session
+    )
 
     artifactory._get("/api/system/version", headers=headers)
 
@@ -89,4 +93,7 @@ def test_access_route_uses_derived_platform_url() -> None:
 
     client._get("access/api/v2/users")
 
-    assert session.request.call_args.kwargs["url"] == "http://localhost:8080/access/api/v2/users"
+    assert (
+        session.request.call_args.kwargs["url"]
+        == "http://localhost:8080/access/api/v2/users"
+    )

@@ -5,7 +5,11 @@ from __future__ import annotations
 import builtins
 import logging
 
-from pyartifactory.exception import ArtifactoryError, PermissionAlreadyExistsError, PermissionNotFoundError
+from pyartifactory.exception import (
+    ArtifactoryError,
+    PermissionAlreadyExistsError,
+    PermissionNotFoundError,
+)
 from pyartifactory.models.permission import PermissionV2, SimplePermission
 from pyartifactory.objects.object import ArtifactoryObject
 from pyartifactory.utils import quote_path_segment
@@ -21,11 +25,14 @@ class ArtifactoryPermission(ArtifactoryObject):
     def create(self, permission: PermissionV2) -> PermissionV2:
         """Create an Access permission."""
         try:
-            response = self._post(self._uri, json=permission.model_dump(exclude_none=True))
+            response = self._post(
+                self._uri, json=permission.model_dump(exclude_none=True)
+            )
         except ArtifactoryError as error:
             if error.status_code == 409:
                 raise PermissionAlreadyExistsError(
-                    f"Permission {permission.name} already exists", response=error.response
+                    f"Permission {permission.name} already exists",
+                    response=error.response,
                 ) from error
             raise
         __LOGGER__.debug(f"Permission {permission.name} successfully created")
@@ -38,7 +45,8 @@ class ArtifactoryPermission(ArtifactoryObject):
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise PermissionNotFoundError(
-                    f"Permission {permission_name} does not exist", response=error.response
+                    f"Permission {permission_name} does not exist",
+                    response=error.response,
                 ) from error
             raise
         __LOGGER__.debug(f"Permission {permission_name} found")
@@ -54,7 +62,8 @@ class ArtifactoryPermission(ArtifactoryObject):
                 params["cursor"] = cursor
             response_data = self._get(self._uri, params=params).json()
             permissions.extend(
-                SimplePermission.model_validate(permission) for permission in response_data.get("permissions", [])
+                SimplePermission.model_validate(permission)
+                for permission in response_data.get("permissions", [])
             )
             cursor = response_data.get("cursor")
             if not cursor:
@@ -66,12 +75,14 @@ class ArtifactoryPermission(ArtifactoryObject):
         """Replace an existing Access permission."""
         try:
             response = self._put(
-                f"{self._uri}/{quote_path_segment(permission.name)}", json=permission.model_dump(exclude_none=True)
+                f"{self._uri}/{quote_path_segment(permission.name)}",
+                json=permission.model_dump(exclude_none=True),
             )
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise PermissionNotFoundError(
-                    f"Permission {permission.name} does not exist", response=error.response
+                    f"Permission {permission.name} does not exist",
+                    response=error.response,
                 ) from error
             raise
         __LOGGER__.debug(f"Permission {permission.name} successfully updated")
@@ -86,7 +97,8 @@ class ArtifactoryPermission(ArtifactoryObject):
         except ArtifactoryError as error:
             if error.status_code == 404:
                 raise PermissionNotFoundError(
-                    f"Permission {permission_name} does not exist", response=error.response
+                    f"Permission {permission_name} does not exist",
+                    response=error.response,
                 ) from error
             raise
         __LOGGER__.debug(f"Permission {permission_name} successfully deleted")

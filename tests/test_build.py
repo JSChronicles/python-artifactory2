@@ -35,11 +35,17 @@ BUILD_LIST_RESPONSE = BuildListResponse(uri=f"{URL}/api/build")
 BUILD_NOT_FOUND_ERROR = BuildError(errors=[{"status": 404, "message": "Not found"}])
 BUILD_GENERIC_ERROR = BuildError(errors=[{"status": 500, "message": "Generic error"}])
 BUILD_DIFF = BuildDiffResponse()
-BUILD_PROMOTION_REQUEST = BuildPromotionRequest(source_repo="repo-abc", target_repo="repo-def")
+BUILD_PROMOTION_REQUEST = BuildPromotionRequest(
+    source_repo="repo-abc", target_repo="repo-def"
+)
 BUILD_PROMOTION_RESPONSE = BuildPromotionResult()
-BUILD_DELETE_BUILDNUMBERS_REQUEST = BuildDeleteRequest(build_name="build", build_numbers=["abc", "123"])
+BUILD_DELETE_BUILDNUMBERS_REQUEST = BuildDeleteRequest(
+    build_name="build", build_numbers=["abc", "123"]
+)
 BUILD_DELETE_ERROR = BuildError(errors=[{"status": 404, "message": "Not found"}])
-BUILD_CREATE_REQUEST = BuildCreateRequest(name="a-build", number="build-xx", started="2014-09-30T12:00:19.893+0300")
+BUILD_CREATE_REQUEST = BuildCreateRequest(
+    name="a-build", number="build-xx", started="2014-09-30T12:00:19.893+0300"
+)
 
 
 def test_build_model_translates_snake_case_attributes_to_jfrog_keys() -> None:
@@ -54,7 +60,12 @@ def test_build_model_translates_snake_case_attributes_to_jfrog_keys() -> None:
 
 @responses.activate
 def test_get_build_numbers_success():
-    responses.add(responses.GET, f"{URL}/api/build/build_name", json=BUILD_RUNS.model_dump(by_alias=True), status=200)
+    responses.add(
+        responses.GET,
+        f"{URL}/api/build/build_name",
+        json=BUILD_RUNS.model_dump(by_alias=True),
+        status=200,
+    )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     get_build_runs = artifactory_build.get_runs("build_name")
@@ -65,7 +76,12 @@ def test_get_build_numbers_success():
 
 @responses.activate
 def test_get_build_numbers_error():
-    responses.add(responses.GET, f"{URL}/api/build/non_build", json=BUILD_NOT_FOUND_ERROR.model_dump(), status=404)
+    responses.add(
+        responses.GET,
+        f"{URL}/api/build/non_build",
+        json=BUILD_NOT_FOUND_ERROR.model_dump(),
+        status=404,
+    )
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(BuildNotFoundError):
         artifactory_build.get_runs("non_build")
@@ -74,7 +90,10 @@ def test_get_build_numbers_error():
 @responses.activate
 def test_get_build_info_success():
     responses.add(
-        responses.GET, f"{URL}/api/build/build_name/abc", json=BUILD_INFO.model_dump(by_alias=True), status=200
+        responses.GET,
+        f"{URL}/api/build/build_name/abc",
+        json=BUILD_INFO.model_dump(by_alias=True),
+        status=200,
     )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
@@ -89,7 +108,14 @@ def test_get_build_info_success():
     "build_num,properties_input,expected_query,error_response,status_code,raised_exc",
     [
         ("11", BuildProperties(), "", BUILD_NOT_FOUND_ERROR, 404, BuildNotFoundError),
-        ("11", BuildProperties(diff="43"), "?diff=43", BUILD_NOT_FOUND_ERROR, 404, BuildNotFoundError),
+        (
+            "11",
+            BuildProperties(diff="43"),
+            "?diff=43",
+            BUILD_NOT_FOUND_ERROR,
+            404,
+            BuildNotFoundError,
+        ),
         (
             "11",
             BuildProperties(diff="43", started="2024-08"),
@@ -98,11 +124,27 @@ def test_get_build_info_success():
             404,
             BuildNotFoundError,
         ),
-        ("11", BuildProperties(diff="abc"), "?diff=abc", BUILD_GENERIC_ERROR, 500, ArtifactoryError),
-        ("def", BuildProperties(diff="22"), "?diff=22", BUILD_GENERIC_ERROR, 500, ArtifactoryError),
+        (
+            "11",
+            BuildProperties(diff="abc"),
+            "?diff=abc",
+            BUILD_GENERIC_ERROR,
+            500,
+            ArtifactoryError,
+        ),
+        (
+            "def",
+            BuildProperties(diff="22"),
+            "?diff=22",
+            BUILD_GENERIC_ERROR,
+            500,
+            ArtifactoryError,
+        ),
     ],
 )
-def test_get_build_info_errors(build_num, properties_input, expected_query, error_response, status_code, raised_exc):
+def test_get_build_info_errors(
+    build_num, properties_input, expected_query, error_response, status_code, raised_exc
+):
     responses.add(
         responses.GET,
         f"{URL}/api/build/build_name/{build_num}{expected_query}",
@@ -118,11 +160,17 @@ def test_get_build_info_errors(build_num, properties_input, expected_query, erro
 @responses.activate
 @pytest.mark.parametrize(
     "error_response,status_code,raised_exc",
-    [(BUILD_NOT_FOUND_ERROR, 404, BuildNotFoundError), (BUILD_GENERIC_ERROR, 500, ArtifactoryError)],
+    [
+        (BUILD_NOT_FOUND_ERROR, 404, BuildNotFoundError),
+        (BUILD_GENERIC_ERROR, 500, ArtifactoryError),
+    ],
 )
 def test_get_build_info_response_error(error_response, status_code, raised_exc):
     responses.add(
-        responses.GET, f"{URL}/api/build/build_name/123", json=error_response.model_dump(), status=status_code
+        responses.GET,
+        f"{URL}/api/build/build_name/123",
+        json=error_response.model_dump(),
+        status=status_code,
     )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
@@ -132,9 +180,16 @@ def test_get_build_info_response_error(error_response, status_code, raised_exc):
 
 @responses.activate
 def test_get_build_info_preserves_unstructured_error() -> None:
-    responses.add(responses.GET, f"{URL}/api/build/build_name/123", body="upstream gateway unavailable", status=502)
+    responses.add(
+        responses.GET,
+        f"{URL}/api/build/build_name/123",
+        body="upstream gateway unavailable",
+        status=502,
+    )
 
-    with pytest.raises(ArtifactoryError, match="HTTP 502.*upstream gateway unavailable"):
+    with pytest.raises(
+        ArtifactoryError, match="HTTP 502.*upstream gateway unavailable"
+    ):
         ArtifactoryBuild(AuthModel(url=URL, auth=AUTH)).get("build_name", "123")
 
 
@@ -157,15 +212,23 @@ def test_get_build_info_encodes_query_parameters() -> None:
 @responses.activate
 def test_promote_build_success():
     responses.add(
-        responses.GET, f"{URL}/api/build/build_proj/build_number", json=BUILD_INFO.model_dump(by_alias=True), status=200
+        responses.GET,
+        f"{URL}/api/build/build_proj/build_number",
+        json=BUILD_INFO.model_dump(by_alias=True),
+        status=200,
     )
     promotion_response = BUILD_PROMOTION_REQUEST.model_dump(by_alias=True)
     responses.add(
-        responses.POST, f"{URL}/api/build/promote/build_proj/build_number", json=promotion_response, status=200
+        responses.POST,
+        f"{URL}/api/build/promote/build_proj/build_number",
+        json=promotion_response,
+        status=200,
     )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
-    build_promotion = artifactory_build.promote("build_proj", "build_number", BUILD_PROMOTION_REQUEST)
+    build_promotion = artifactory_build.promote(
+        "build_proj", "build_number", BUILD_PROMOTION_REQUEST
+    )
 
     assert isinstance(build_promotion, BuildPromotionResult)
     assert build_promotion == BUILD_PROMOTION_RESPONSE
@@ -174,7 +237,10 @@ def test_promote_build_success():
 @responses.activate
 def test_promote_build_errors():
     responses.add(
-        responses.GET, f"{URL}/api/build/build_name/build_123", json=BUILD_NOT_FOUND_ERROR.model_dump(), status=404
+        responses.GET,
+        f"{URL}/api/build/build_name/build_123",
+        json=BUILD_NOT_FOUND_ERROR.model_dump(),
+        status=404,
     )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
@@ -184,7 +250,12 @@ def test_promote_build_errors():
 
 @responses.activate
 def test_promote_build_error_not_exist():
-    responses.add(responses.GET, f"{URL}/api/build/build_name/123", json=BUILD_GENERIC_ERROR.model_dump(), status=500)
+    responses.add(
+        responses.GET,
+        f"{URL}/api/build/build_name/123",
+        json=BUILD_GENERIC_ERROR.model_dump(),
+        status=500,
+    )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(ArtifactoryError):
@@ -193,7 +264,12 @@ def test_promote_build_error_not_exist():
 
 @responses.activate
 def test_list_build():
-    responses.add(responses.GET, f"{URL}/api/build", json=BUILD_LIST_RESPONSE.model_dump(by_alias=True), status=200)
+    responses.add(
+        responses.GET,
+        f"{URL}/api/build",
+        json=BUILD_LIST_RESPONSE.model_dump(by_alias=True),
+        status=200,
+    )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     build_list = artifactory_build.list()
@@ -226,10 +302,14 @@ def test_delete_buildnumbers_success():
 @responses.activate
 def test_delete_all_success():
     delete_all_request = BuildDeleteRequest(build_name="build", delete_all=True)
-    delete_payload = delete_all_request.model_dump(by_alias=True, exclude={"build_numbers"})
+    delete_payload = delete_all_request.model_dump(
+        by_alias=True, exclude={"build_numbers"}
+    )
     assert "buildNumbers" not in delete_payload
 
-    responses.add(responses.POST, f"{URL}/api/build/delete", json=delete_payload, status=200)
+    responses.add(
+        responses.POST, f"{URL}/api/build/delete", json=delete_payload, status=200
+    )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     artifactory_build.delete(delete_all_request)
@@ -259,8 +339,15 @@ def test_delete_build_error_not_exist():
 
 @responses.activate
 def test_rename_build_success():
-    responses.add(responses.GET, f"{URL}/api/build/build_name", json=BUILD_INFO.model_dump(), status=200)
-    responses.add(responses.POST, f"{URL}/api/build/rename/build_name?to=new_name", status=200)
+    responses.add(
+        responses.GET,
+        f"{URL}/api/build/build_name",
+        json=BUILD_INFO.model_dump(),
+        status=200,
+    )
+    responses.add(
+        responses.POST, f"{URL}/api/build/rename/build_name?to=new_name", status=200
+    )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     artifactory_build.rename("build_name", "new_name")
@@ -268,7 +355,12 @@ def test_rename_build_success():
 
 @responses.activate
 def test_rename_build_error_not_exist():
-    responses.add(responses.GET, f"{URL}/api/build/build_name", json=BUILD_NOT_FOUND_ERROR.model_dump(), status=404)
+    responses.add(
+        responses.GET,
+        f"{URL}/api/build/build_name",
+        json=BUILD_NOT_FOUND_ERROR.model_dump(),
+        status=404,
+    )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(BuildNotFoundError):
@@ -277,7 +369,12 @@ def test_rename_build_error_not_exist():
 
 @responses.activate
 def test_build_diff_success():
-    responses.add(responses.GET, f"{URL}/api/build/build_name/123?diff=456", json=BUILD_DIFF.model_dump(), status=200)
+    responses.add(
+        responses.GET,
+        f"{URL}/api/build/build_name/123?diff=456",
+        json=BUILD_DIFF.model_dump(),
+        status=200,
+    )
 
     artifactory_build = ArtifactoryBuild(AuthModel(url=URL, auth=AUTH))
     build_diff = artifactory_build.diff("build_name", "123", "456")

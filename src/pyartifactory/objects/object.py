@@ -46,7 +46,10 @@ class ArtifactoryObject:
         self._auth: tuple[str, str] | None = None
 
         if self._artifactory.auth is not None:
-            self._auth = (self._artifactory.auth[0], self._artifactory.auth[1].get_secret_value())
+            self._auth = (
+                self._artifactory.auth[0],
+                self._artifactory.auth[1].get_secret_value(),
+            )
 
         self._access_token = self._artifactory.access_token
         self._verify = self._artifactory.verify
@@ -60,7 +63,10 @@ class ArtifactoryObject:
         return self
 
     def __exit__(
-        self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: TracebackType | None
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
     ) -> None:
         """Release an internally created HTTP session."""
         self.close()
@@ -104,12 +110,20 @@ class ArtifactoryObject:
         Returns:
             The HTTP response.
         """
-        auth = BearerAuth(self._access_token) if self._access_token is not None else self._auth
+        auth = (
+            BearerAuth(self._access_token)
+            if self._access_token is not None
+            else self._auth
+        )
 
         normalized_route = route.lstrip("/")
         base_url = self._artifactory.url.rstrip("/")
         if normalized_route.startswith("access/"):
-            base_url = self._artifactory.platform_url.rstrip("/") if self._artifactory.platform_url else base_url
+            base_url = (
+                self._artifactory.platform_url.rstrip("/")
+                if self._artifactory.platform_url
+                else base_url
+            )
             if base_url.endswith("/artifactory"):
                 base_url = base_url.removesuffix("/artifactory")
         url = f"{base_url}/{normalized_route}"
