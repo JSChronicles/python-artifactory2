@@ -1,83 +1,105 @@
 from __future__ import annotations
 
+import builtins
 import logging
-from typing import List, Union
 
-import requests
-from requests import Response
+from requests import HTTPError, Response
 
 from pyartifactory.exception import ArtifactoryError, GroupAlreadyExistsError, GroupNotFoundError
 from pyartifactory.models.group import Group
 from pyartifactory.objects.object import ArtifactoryObject
 
-logger = logging.getLogger("pyartifactory")
+__LOGGER__ = logging.getLogger(__name__)
 
 
 class ArtifactoryGroup(ArtifactoryObject):
-    """Models artifactory groups."""
+    """Manage Artifactory groups."""
 
     _uri = "security/groups"
 
     def create(self, group: Group) -> Group:
-        """
-        Creates a new group in Artifactory or replaces an existing group
-        :param group: Group to create
-        :return: Created group
+        """Create an Artifactory group.
+
+        Args:
+            group: Group configuration to create.
+
+        Returns:
+            The created group returned by Artifactory.
+
+        Raises:
+            GroupAlreadyExistsError: If a group with the same name already exists.
         """
         group_name = group.name
         try:
             self.get(group_name)
-            logger.error("Group %s already exists", group_name)
+            __LOGGER__.error(f"Group {group_name} already exists")
             raise GroupAlreadyExistsError(f"Group {group_name} already exists")
         except GroupNotFoundError:
             self._put(f"api/{self._uri}/{group_name}", json=group.model_dump())
-            logger.debug("Group %s successfully created", group_name)
+            __LOGGER__.debug(f"Group {group_name} successfully created")
             return self.get(group.name)
 
     def get(self, name: str) -> Group:
-        """
-        Get the details of an Artifactory Group
-        :param name: Name of the group to retrieve
-        :return: Found artifactory group
+        """Retrieve an Artifactory group and its users.
+
+        Args:
+            name: Name of the group to retrieve.
+
+        Returns:
+            The requested group.
+
+        Raises:
+            GroupNotFoundError: If the group does not exist.
+            ArtifactoryError: If Artifactory returns another HTTP error.
         """
         try:
             response = self._get(f"api/{self._uri}/{name}", params={"includeUsers": True})
-            logger.debug("Group %s found", name)
+            __LOGGER__.debug(f"Group {name} found")
             return Group(**response.json())
-        except requests.exceptions.HTTPError as error:
-            http_response: Union[Response, None] = error.response
+        except HTTPError as error:
+            http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code in (404, 400):
-                logger.error("Group %s does not exist", name)
+                __LOGGER__.debug(f"Group {name} does not exist")
                 raise GroupNotFoundError(f"Group {name} does not exist")
-            raise ArtifactoryError from error
+            raise ArtifactoryError.from_http_error(error) from error
 
-    def list(self) -> List[Group]:
-        """
-        Lists all the groups
-        :return: GroupList
+    def list(self) -> builtins.list[Group]:
+        """List all Artifactory groups.
+
+        Returns:
+            The available groups.
         """
         response = self._get(f"api/{self._uri}")
-        logger.debug("List all groups successful")
+        __LOGGER__.debug("List all groups successful")
         return [Group(**group) for group in response.json()]
 
     def update(self, group: Group) -> Group:
-        """
-        Updates an exiting group in Artifactory with the provided group details.
-        :param group: Group to be updated
-        :return: Updated group
+        """Update an existing Artifactory group.
+
+        Args:
+            group: Updated group configuration.
+
+        Returns:
+            The updated group returned by Artifactory.
+
+        Raises:
+            GroupNotFoundError: If the group does not exist.
         """
         group_name = group.name
         self.get(group_name)
         self._post(f"api/{self._uri}/{group_name}", json=group.model_dump())
-        logger.debug("Group %s successfully updated", group_name)
+        __LOGGER__.debug(f"Group {group_name} successfully updated")
         return self.get(group_name)
 
     def delete(self, name: str) -> None:
-        """
-        Removes a group
-        :param name: Name of the group to delete
-        :return: None
+        """Delete an Artifactory group.
+
+        Args:
+            name: Name of the group to delete.
+
+        Raises:
+            GroupNotFoundError: If the group does not exist.
         """
         self.get(name)
         self._delete(f"api/{self._uri}/{name}")
-        logger.debug("Group %s successfully deleted", name)
+        __LOGGER__.debug(f"Group {name} successfully deleted")

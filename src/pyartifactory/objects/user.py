@@ -1,95 +1,118 @@
 from __future__ import annotations
 
+import builtins
 import logging
-from typing import List, Union
 
-import requests
-from requests import Response
+from requests import HTTPError, Response
 
 from pyartifactory.exception import ArtifactoryError, UserAlreadyExistsError, UserNotFoundError
 from pyartifactory.models.user import NewUser, SimpleUser, User, UserResponse
 from pyartifactory.objects.object import ArtifactoryObject
 
-logger = logging.getLogger("pyartifactory")
+__LOGGER__ = logging.getLogger(__name__)
 
 
 class ArtifactoryUser(ArtifactoryObject):
-    """Models an artifactory user."""
+    """Manage Artifactory users."""
 
     _uri = "security/users"
 
     def create(self, user: NewUser) -> UserResponse:
-        """
-        Create user
-        :param user: NewUser object
-        :return: User
+        """Create an Artifactory user.
+
+        Args:
+            user: User configuration, including the initial password.
+
+        Returns:
+            The created user returned by Artifactory.
+
+        Raises:
+            UserAlreadyExistsError: If a user with the same name already exists.
         """
         username = user.name
         try:
             self.get(username)
-            logger.error("User %s already exists", username)
+            __LOGGER__.error(f"User {username} already exists")
             raise UserAlreadyExistsError(f"User {username} already exists")
         except UserNotFoundError:
             data = user.model_dump()
             data["password"] = user.password.get_secret_value()
             self._put(f"api/{self._uri}/{username}", json=data)
-            logger.debug("User %s successfully created", username)
+            __LOGGER__.debug(f"User {username} successfully created")
             return self.get(user.name)
 
     def get(self, name: str) -> UserResponse:
-        """
-        Read user from artifactory. Fill object if exist
-        :param name: Name of the user to retrieve
-        :return: UserModel
+        """Retrieve an Artifactory user.
+
+        Args:
+            name: Name of the user to retrieve.
+
+        Returns:
+            The requested user.
+
+        Raises:
+            UserNotFoundError: If the user does not exist.
+            ArtifactoryError: If Artifactory returns another HTTP error.
         """
         try:
             response = self._get(f"api/{self._uri}/{name}")
-            logger.debug("User %s found", name)
+            __LOGGER__.debug(f"User {name} found")
             return UserResponse(**response.json())
-        except requests.exceptions.HTTPError as error:
-            http_response: Union[Response, None] = error.response
+        except HTTPError as error:
+            http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code in (404, 400):
-                logger.error("User %s does not exist", name)
+                __LOGGER__.debug(f"User {name} does not exist")
                 raise UserNotFoundError(f"{name} does not exist")
-            raise ArtifactoryError from error
+            raise ArtifactoryError.from_http_error(error) from error
 
-    def list(self) -> List[SimpleUser]:
-        """
-        Lists all the users
-        :return: UserList
+    def list(self) -> builtins.list[SimpleUser]:
+        """List all Artifactory users.
+
+        Returns:
+            The available users.
         """
         response = self._get(f"api/{self._uri}")
-        logger.debug("List all users successful")
+        __LOGGER__.debug("List all users successful")
         return [SimpleUser(**user) for user in response.json()]
 
     def update(self, user: User) -> UserResponse:
-        """
-        Updates an artifactory user
-        :param user: NewUser object
-        :return: UserModel
+        """Update an existing Artifactory user.
+
+        Args:
+            user: Updated user configuration.
+
+        Returns:
+            The updated user returned by Artifactory.
+
+        Raises:
+            UserNotFoundError: If the user does not exist.
         """
         username = user.name
         self.get(username)
         self._post(f"api/{self._uri}/{username}", json=user.model_dump(exclude={"lastLoggedIn", "realm"}))
-        logger.debug("User %s successfully updated", username)
+        __LOGGER__.debug(f"User {username} successfully updated")
         return self.get(username)
 
     def delete(self, name: str) -> None:
-        """
-        Remove user
-        :param name: Name of the user to delete
-        :return: None
+        """Delete an Artifactory user.
+
+        Args:
+            name: Name of the user to delete.
+
+        Raises:
+            UserNotFoundError: If the user does not exist.
         """
         self.get(name)
         self._delete(f"api/{self._uri}/{name}")
-        logger.debug("User %s successfully deleted", name)
+        __LOGGER__.debug(f"User {name} successfully deleted")
 
     def unlock(self, name: str) -> None:
-        """
-        Unlock user
-        Even if the user doesn't exist, it succeed too
-        :param name: Name of the user to unlock
-        :return none
+        """Unlock an Artifactory user.
+
+        Artifactory treats a request for a nonexistent user as successful.
+
+        Args:
+            name: Name of the user to unlock.
         """
         self._post(f"api/security/unlockUsers/{name}")
-        logger.debug("User % successfully unlocked", name)
+        __LOGGER__.debug(f"User {name} successfully unlocked")

@@ -65,7 +65,7 @@ UPDATED_FEDERATED_REPOSITORY_RESPONSE = FederatedRepositoryResponse(
 
 
 @responses.activate
-def test_create_local_repository_fail_if_repository_already_exists(mocker):
+def test_create_local_repository_fail_if_repository_already_exists():
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}",
@@ -74,15 +74,12 @@ def test_create_local_repository_fail_if_repository_already_exists(mocker):
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     with pytest.raises(RepositoryAlreadyExistsError):
         artifactory_repo.create_repo(LOCAL_REPOSITORY)
 
-    artifactory_repo.get_repo.assert_called_once_with(LOCAL_REPOSITORY.key)
-
 
 @responses.activate
-def test_create_virtual_repository_fail_if_repository_already_exists(mocker):
+def test_create_virtual_repository_fail_if_repository_already_exists():
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}",
@@ -91,15 +88,12 @@ def test_create_virtual_repository_fail_if_repository_already_exists(mocker):
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     with pytest.raises(RepositoryAlreadyExistsError):
         artifactory_repo.create_repo(VIRTUAL_REPOSITORY)
 
-    artifactory_repo.get_repo.assert_called_once_with(VIRTUAL_REPOSITORY.key)
-
 
 @responses.activate
-def test_create_remote_repository_fail_if_repository_already_exists(mocker):
+def test_create_remote_repository_fail_if_repository_already_exists():
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}",
@@ -108,15 +102,12 @@ def test_create_remote_repository_fail_if_repository_already_exists(mocker):
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     with pytest.raises(RepositoryAlreadyExistsError):
         artifactory_repo.create_repo(REMOTE_REPOSITORY)
 
-    artifactory_repo.get_repo.assert_called_once_with(REMOTE_REPOSITORY.key)
-
 
 @responses.activate
-def test_create_federated_repository_fail_if_repository_already_exists(mocker):
+def test_create_federated_repository_fail_if_repository_already_exists():
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{FEDERATED_REPOSITORY.key}",
@@ -125,15 +116,12 @@ def test_create_federated_repository_fail_if_repository_already_exists(mocker):
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     with pytest.raises(RepositoryAlreadyExistsError):
         artifactory_repo.create_repo(FEDERATED_REPOSITORY)
 
-    artifactory_repo.get_repo.assert_called_once_with(FEDERATED_REPOSITORY.key)
-
 
 @responses.activate
-def test_create_local_repository_success(mocker):
+def test_create_local_repository_success():
     responses.add(responses.GET, f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}", status=404)
     responses.add(
         responses.PUT,
@@ -149,7 +137,6 @@ def test_create_local_repository_success(mocker):
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     local_repo = artifactory_repo.create_repo(LOCAL_REPOSITORY)
 
     assert isinstance(local_repo, LocalRepositoryResponse)
@@ -157,7 +144,7 @@ def test_create_local_repository_success(mocker):
 
 
 @responses.activate
-def test_create_virtual_repository_repo_success(mocker):
+def test_create_virtual_repository_repo_success():
     responses.add(responses.GET, f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}", status=404)
     responses.add(
         responses.PUT,
@@ -173,14 +160,13 @@ def test_create_virtual_repository_repo_success(mocker):
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     virtual_repo = artifactory_repo.create_repo(VIRTUAL_REPOSITORY)
 
     assert virtual_repo == VIRTUAL_REPOSITORY_RESPONSE
 
 
 @responses.activate
-def test_create_remote_repository_success(mocker):
+def test_create_remote_repository_success():
     responses.add(responses.GET, f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}", status=404)
     responses.add(
         responses.PUT,
@@ -196,14 +182,13 @@ def test_create_remote_repository_success(mocker):
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     remote_repo = artifactory_repo.create_repo(REMOTE_REPOSITORY)
 
     assert remote_repo == REMOTE_REPOSITORY_RESPONSE
 
 
 @responses.activate
-def test_create_federated_repository_success(mocker):
+def test_create_federated_repository_success():
     responses.add(responses.GET, f"{URL}/api/repositories/{FEDERATED_REPOSITORY.key}", status=404)
     responses.add(
         responses.PUT,
@@ -219,18 +204,16 @@ def test_create_federated_repository_success(mocker):
     )
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     federated_repo = artifactory_repo.create_repo(FEDERATED_REPOSITORY)
 
     assert federated_repo == FEDERATED_REPOSITORY_RESPONSE
 
 
 @responses.activate
-def test_get_local_repository_error_not_found(mocker):
+def test_get_local_repository_error_not_found():
     responses.add(responses.GET, f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}", status=404)
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     with pytest.raises(RepositoryNotFoundError):
         artifactory_repo.get_repo(LOCAL_REPOSITORY.key)
 
@@ -251,7 +234,7 @@ def test_get_local_repository_success():
 
 
 @responses.activate
-def test_get_virtual_repository_success(mocker):
+def test_get_virtual_repository_success():
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}",
@@ -296,65 +279,53 @@ def test_get_federated_repository_success():
 
 
 @responses.activate
-def test_list_repositories_success(mocker):
+def test_list_repositories_success():
     responses.add(responses.GET, f"{URL}/api/repositories", json=[SIMPLE_REPOSITORY.model_dump()], status=200)
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "list")
-    artifactory_repo.list()
+    repositories = artifactory_repo.list()
 
-    artifactory_repo.list.assert_called_once()
+    assert repositories == [SIMPLE_REPOSITORY]
 
 
 @responses.activate
-def test_update_local_repository_fail_if_repo_not_found(mocker):
+def test_update_local_repository_fail_if_repo_not_found():
     responses.add(responses.GET, f"{URL}/api/repositories/{LOCAL_REPOSITORY.key}", status=404)
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     with pytest.raises(RepositoryNotFoundError):
         artifactory_repo.update_repo(LOCAL_REPOSITORY)
-    artifactory_repo.get_repo.assert_called_once_with(LOCAL_REPOSITORY.key)
 
 
 @responses.activate
-def test_update_virtual_repository_fail_if_repo_not_found(mocker):
+def test_update_virtual_repository_fail_if_repo_not_found():
     responses.add(responses.GET, f"{URL}/api/repositories/{VIRTUAL_REPOSITORY.key}", status=404)
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     with pytest.raises(RepositoryNotFoundError):
         artifactory_repo.update_repo(VIRTUAL_REPOSITORY)
 
-    artifactory_repo.get_repo.assert_called_once_with(VIRTUAL_REPOSITORY.key)
-
 
 @responses.activate
-def test_update_remote_repository_fail_if_repo_not_found(mocker):
+def test_update_remote_repository_fail_if_repo_not_found():
     responses.add(responses.GET, f"{URL}/api/repositories/{REMOTE_REPOSITORY.key}", status=404)
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     with pytest.raises(RepositoryNotFoundError):
         artifactory_repo.update_repo(REMOTE_REPOSITORY)
 
-    artifactory_repo.get_repo.assert_called_once_with(REMOTE_REPOSITORY.key)
-
 
 @responses.activate
-def test_update_federated_repository_fail_if_repo_not_found(mocker):
+def test_update_federated_repository_fail_if_repo_not_found():
     responses.add(responses.GET, f"{URL}/api/repositories/{FEDERATED_REPOSITORY.key}", status=404)
 
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     with pytest.raises(RepositoryNotFoundError):
         artifactory_repo.update_repo(FEDERATED_REPOSITORY)
 
-    artifactory_repo.get_repo.assert_called_once_with(FEDERATED_REPOSITORY.key)
-
 
 @responses.activate
-def test_update_local_repository_success(mocker):
+def test_update_local_repository_success():
     responses.add(
         responses.GET,
         f"{URL}/api/repositories/{UPDATED_LOCAL_REPOSITORY.key}",
@@ -370,7 +341,6 @@ def test_update_local_repository_success(mocker):
         status=200,
     )
     artifactory_repo = ArtifactoryRepository(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_repo, "get_repo")
     updated_repo = artifactory_repo.update_repo(UPDATED_LOCAL_REPOSITORY)
 
     assert isinstance(updated_repo, LocalRepositoryResponse)

@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+import builtins
 import json
 import logging
-from typing import List, Union, overload
+from typing import overload
 
-import requests
-from requests import Response
+from requests import HTTPError, Response
 
 from pyartifactory.exception import ArtifactoryError, RepositoryAlreadyExistsError, RepositoryNotFoundError
 from pyartifactory.models import AnyRepository, AnyRepositoryResponse
@@ -24,51 +24,53 @@ from pyartifactory.models.repository import (
 from pyartifactory.objects.object import ArtifactoryObject
 from pyartifactory.utils import custom_encoder
 
-logger = logging.getLogger("pyartifactory")
+__LOGGER__ = logging.getLogger(__name__)
 
 
 class ArtifactoryRepository(ArtifactoryObject):
-    """Models an artifactory repository."""
+    """Manage Artifactory repositories."""
 
     _uri = "repositories"
 
-    # Repositories operations
     def get_repo(self, repo_name: str) -> AnyRepositoryResponse:
-        """
-        Finds repository in artifactory. Raises an exception if the repo doesn't exist.
-        :param repo_name: Name of the repository to retrieve
-        :return: Either a local, virtual, remote or federated repository
+        """Retrieve an Artifactory repository.
+
+        Args:
+            repo_name: Name of the repository to retrieve.
+
+        Returns:
+            The local, virtual, remote, or federated repository returned by
+            Artifactory.
+
+        Raises:
+            RepositoryNotFoundError: If the repository does not exist.
+            ArtifactoryError: If the response contains an unknown repository
+                type or Artifactory returns another HTTP error.
+            KeyError: If the response omits its repository type.
         """
         try:
             response = self._get(f"api/{self._uri}/{repo_name}")
             response_data = response.json()
-            rclass = None
-
             try:
                 rclass = response_data["rclass"]
-            except KeyError:
-                raise KeyError('"rclass" key not found in the response data received by artifactory.')
+            except KeyError as error:
+                raise KeyError('"rclass" key not found in the response data received by Artifactory.') from error
 
-            # Match to the correct repository type depending on the rclass
             if rclass == RClassEnum.local:
                 return LocalRepositoryResponse.model_validate(response_data)
-            elif rclass == RClassEnum.virtual:
+            if rclass == RClassEnum.virtual:
                 return VirtualRepositoryResponse.model_validate(response_data)
-            elif rclass == RClassEnum.remote:
+            if rclass == RClassEnum.remote:
                 return RemoteRepositoryResponse.model_validate(response_data)
-            elif rclass == RClassEnum.federated:
+            if rclass == RClassEnum.federated:
                 return FederatedRepositoryResponse.model_validate(response_data)
-            else:
-                # this should never happen and is a missing repotype in the library
-                raise ArtifactoryError(
-                    f"Unknown repository type found in response: {rclass}. Please report this issue."
-                )
-        except requests.exceptions.HTTPError as error:
-            http_response: Union[Response, None] = error.response
+            raise ArtifactoryError(f"Unknown repository type found in response: {rclass}. Please report this issue.")
+        except HTTPError as error:
+            http_response: Response | None = error.response
             if isinstance(http_response, Response) and http_response.status_code in (404, 400):
-                logger.error("Repository %s does not exist", repo_name)
-                raise RepositoryNotFoundError(f" Repository {repo_name} does not exist")
-            raise ArtifactoryError from error
+                __LOGGER__.debug(f"Repository {repo_name} does not exist")
+                raise RepositoryNotFoundError(f"Repository {repo_name} does not exist")
+            raise ArtifactoryError.from_http_error(error) from error
 
     @overload
     def create_repo(self, repo: LocalRepository) -> LocalRepositoryResponse: ...
@@ -83,21 +85,26 @@ class ArtifactoryRepository(ArtifactoryObject):
     def create_repo(self, repo: FederatedRepository) -> FederatedRepositoryResponse: ...
 
     def create_repo(self, repo: AnyRepository) -> AnyRepositoryResponse:
-        """
-        Creates a local, virtual, remote or federated repository
-        :param repo: Either a local, virtual, remote or federated repository
-        :return: LocalRepositoryResponse, VirtualRepositoryResponse, RemoteRepositoryResponse
-                 or FederatedRepositoryResponse object
+        """Create an Artifactory repository.
+
+        Args:
+            repo: Local, virtual, remote, or federated repository configuration.
+
+        Returns:
+            The created repository returned by Artifactory.
+
+        Raises:
+            RepositoryAlreadyExistsError: If the repository already exists.
         """
         repo_name = repo.key
         try:
             self.get_repo(repo_name)
-            logger.error("Repository %s already exists", repo_name)
+            __LOGGER__.error(f"Repository {repo_name} already exists")
             raise RepositoryAlreadyExistsError(f"Repository {repo_name} already exists")
         except RepositoryNotFoundError:
             data = json.dumps(repo.model_dump(), default=custom_encoder)
             self._put(f"api/{self._uri}/{repo_name}", headers={"Content-Type": "application/json"}, data=data)
-            logger.debug("Repository %s successfully created", repo_name)
+            __LOGGER__.debug(f"Repository {repo_name} successfully created")
             return self.get_repo(repo_name)
 
     @overload
@@ -113,10 +120,17 @@ class ArtifactoryRepository(ArtifactoryObject):
     def update_repo(self, repo: FederatedRepository) -> FederatedRepositoryResponse: ...
 
     def update_repo(self, repo: AnyRepository) -> AnyRepositoryResponse:
-        """
-        Updates a local, virtual or remote repository
-        :param repo: Either a local, virtual or remote repository
-        :return: LocalRepositoryResponse, VirtualRepositoryResponse or RemoteRepositoryResponse object
+        """Update an existing Artifactory repository.
+
+        Args:
+            repo: Updated local, virtual, remote, or federated repository
+                configuration.
+
+        Returns:
+            The updated repository returned by Artifactory.
+
+        Raises:
+            RepositoryNotFoundError: If the repository does not exist.
         """
         repo_name = repo.key
         self.get_repo(repo_name)
@@ -124,25 +138,24 @@ class ArtifactoryRepository(ArtifactoryObject):
         repo_dict = json.dumps(repo.model_dump(exclude_unset=True), default=custom_encoder)
 
         self._post(f"api/{self._uri}/{repo_name}", headers={"Content-Type": "application/json"}, data=repo_dict)
-        logger.debug("Repository %s successfully updated", repo_name)
+        __LOGGER__.debug(f"Repository {repo_name} successfully updated")
         return self.get_repo(repo_name)
 
-    # Remote repositories operations
-    def list(self) -> List[SimpleRepository]:
-        """
-        Lists all the repositories
-        :return: A list of repositories
+    def list(self) -> builtins.list[SimpleRepository]:
+        """List all Artifactory repositories.
+
+        Returns:
+            Summaries of the available repositories.
         """
         response = self._get(f"api/{self._uri}")
-        logger.debug("List all repositories successful")
+        __LOGGER__.debug("List all repositories successful")
         return [SimpleRepository(**repository) for repository in response.json()]
 
     def delete(self, repo_name: str) -> None:
-        """
-        Removes a local repository
-        :param repo_name: Name of the repository to delete
-        :return: None
-        """
+        """Delete an Artifactory repository.
 
+        Args:
+            repo_name: Name of the repository to delete.
+        """
         self._delete(f"api/{self._uri}/{repo_name}")
-        logger.debug("Repository %s successfully deleted", repo_name)
+        __LOGGER__.debug(f"Repository {repo_name} successfully deleted")

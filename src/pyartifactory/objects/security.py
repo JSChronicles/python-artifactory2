@@ -6,36 +6,42 @@ from pyartifactory.exception import InvalidTokenDataError
 from pyartifactory.models.auth import AccessTokenModel, ApiKeyModel, PasswordModel
 from pyartifactory.objects.object import ArtifactoryObject
 
-logger = logging.getLogger("pyartifactory")
+__LOGGER__ = logging.getLogger(__name__)
 
 
 class ArtifactorySecurity(ArtifactoryObject):
-    """Models artifactory security."""
+    """Manage Artifactory credentials and access tokens."""
 
     _uri = "security"
     _tokens_uri = "tokens"
 
     def get_encrypted_password(self) -> PasswordModel:
-        """
-        Get the encrypted password of the authenticated requestor.
-        :return: str
+        """Retrieve the encrypted password of the authenticated user.
+
+        Returns:
+            The encrypted password returned by Artifactory.
         """
         response = self._get(f"api/{self._uri}/encryptedPassword")
-        logger.debug("Encrypted password successfully delivered")
+        __LOGGER__.debug("Encrypted password successfully delivered")
         return PasswordModel(**response.json())
 
     def create_access_token(
         self, user_name: str, expires_in: int = 3600, refreshable: bool = False, scope: str = "applied-permissions/user"
     ) -> AccessTokenModel:
-        """
-        Creates an access token.
+        """Create an Artifactory access token.
 
-        :param user_name: Name of the user to whom an access key should be granted. transient token
-                          is created if user doesn't exist in artifactory.
-        :param expires_in: Expiry time for the token in seconds. For eternal tokens specify 0.
-        :param refreshable: If set to true token can be refreshed using the refresh token returned.
-        :param scope: The scope of access that the token provides.
-        :return: AccessToken
+        Args:
+            user_name: User receiving the token. Artifactory creates a transient
+                token when the user does not exist.
+            expires_in: Token lifetime in seconds. Use zero for no expiry.
+            refreshable: Whether Artifactory should return a refresh token.
+            scope: Access scope granted to the token.
+
+        Returns:
+            The created access token.
+
+        Raises:
+            InvalidTokenDataError: If Artifactory rejects the token request.
         """
         payload = {"username": user_name, "expires_in": expires_in, "refreshable": refreshable, "scope": scope}
         response = self._post(f"access/api/v1/{self._tokens_uri}", data=payload, raise_for_status=False)
@@ -44,62 +50,65 @@ class ArtifactorySecurity(ArtifactoryObject):
         raise InvalidTokenDataError(response.json().get("error_description", "Unknown error"))
 
     def revoke_access_token(self, token: str) -> bool:
-        """
-        Revokes an access token.
+        """Revoke an Artifactory access token.
 
-        :param token: The token to revoke
-        :return: bool True or False indicating success or failure of token revocation attempt.
+        Args:
+            token: Token to revoke.
+
+        Returns:
+            ``True`` when revocation succeeds or the token does not exist;
+            otherwise ``False``.
         """
 
         response = self._delete(
             f"access/api/v1/{self._tokens_uri}/revoke", data={"token": token}, raise_for_status=False
         )
         if response.ok:
-            logger.debug("Token revoked successfully, or token did not exist")
+            __LOGGER__.debug("Token revoked successfully, or token did not exist")
             return True
-        logger.error("Token revocation unsuccessful, response was %s", response.text)
+        __LOGGER__.error(f"Token revocation unsuccessful, response was {response.text}")
         return False
 
     def create_api_key(self) -> ApiKeyModel:
-        """
-        Create an API key for the current user.
-        :return: Error if API key already exists - use regenerate API key instead.
+        """Create an API key for the authenticated user.
+
+        Returns:
+            The created API key.
         """
         response = self._post(f"api/{self._uri}/apiKey")
-        logger.debug("API Key successfully created")
+        __LOGGER__.debug("API Key successfully created")
         return ApiKeyModel(**response.json())
 
     def regenerate_api_key(self) -> ApiKeyModel:
-        """
-        Regenerate an API key for the current user
-        :return: API key
+        """Regenerate the authenticated user's API key.
+
+        Returns:
+            The regenerated API key.
         """
         response = self._put(f"api/{self._uri}/apiKey")
-        logger.debug("API Key successfully regenerated")
+        __LOGGER__.debug("API Key successfully regenerated")
         return ApiKeyModel(**response.json())
 
     def get_api_key(self) -> ApiKeyModel:
-        """
-        Get the current user's own API key
-        :return: API key
+        """Retrieve the authenticated user's API key.
+
+        Returns:
+            The current API key.
         """
         response = self._get(f"api/{self._uri}/apiKey")
-        logger.debug("API Key successfully delivered")
+        __LOGGER__.debug("API Key successfully delivered")
         return ApiKeyModel(**response.json())
 
     def revoke_api_key(self) -> None:
-        """
-        Revokes the current user's API key
-        :return: None
-        """
+        """Revoke the authenticated user's API key."""
         self._delete(f"api/{self._uri}/apiKey")
-        logger.debug("API Key successfully revoked")
+        __LOGGER__.debug("API Key successfully revoked")
 
     def revoke_user_api_key(self, name: str) -> None:
-        """
-        Revokes the API key of another user
-        :param name: name of the user to whom api key has to be revoked
-        :return: None
+        """Revoke another user's API key.
+
+        Args:
+            name: Name of the user whose API key should be revoked.
         """
         self._delete(f"api/{self._uri}/apiKey/{name}")
-        logger.debug("User API Key successfully revoked")
+        __LOGGER__.debug(f"API key for user {name} successfully revoked")

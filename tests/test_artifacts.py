@@ -137,15 +137,13 @@ def test_get_artifact_file_info_success():
 
 
 @responses.activate
-def test_deploy_artifact_success(mocker):
+def test_deploy_artifact_success():
     responses.add(responses.PUT, f"{URL}/{ARTIFACT_PATH}", status=200)
 
     responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}", json=FILE_INFO_RESPONSE, status=200)
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory, "info")
     artifact = artifactory.deploy(Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH))
 
-    artifactory.info.assert_called_once_with(Path(ARTIFACT_PATH))
     assert artifact.model_dump() == FILE_INFO.model_dump()
 
 
@@ -428,8 +426,7 @@ def test_set_property_fail_artifact_not_found():
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(ArtifactNotFoundError):
-        set_property_response = artifactory.set_properties(NX_ARTIFACT_PATH, ARTIFACT_ONE_PROPERTY.properties)
-        assert set_property_response is None
+        artifactory.set_properties(NX_ARTIFACT_PATH, ARTIFACT_ONE_PROPERTY.properties)
 
 
 @responses.activate
@@ -440,8 +437,7 @@ def test_set_property_fail_bad_value():
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(BadPropertiesError):
-        set_property_response = artifactory.set_properties(ARTIFACT_PATH, {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]})
-        assert set_property_response is None
+        artifactory.set_properties(ARTIFACT_PATH, {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]})
 
 
 @responses.activate
@@ -473,8 +469,7 @@ def test_update_property_fail_artifact_not_found():
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(ArtifactoryError):
-        update_properties_response = artifactory.update_properties(NX_ARTIFACT_PATH, ARTIFACT_ONE_PROPERTY.properties)
-        assert update_properties_response is None
+        artifactory.update_properties(NX_ARTIFACT_PATH, ARTIFACT_ONE_PROPERTY.properties)
 
 
 @responses.activate
@@ -487,10 +482,7 @@ def test_update_property_fail_bad_value():
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(ArtifactoryError):
-        update_properties_response = artifactory.update_properties(
-            ARTIFACT_PATH, {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]}
-        )
-        assert update_properties_response is None
+        artifactory.update_properties(ARTIFACT_PATH, {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]})
 
 
 @pytest.mark.parametrize(
@@ -574,15 +566,13 @@ def test_get_hasher_type_error_thrown():
 
 
 @responses.activate
-def test_deploy_artifact_with_checksum_success(mocker):
+def test_deploy_artifact_with_checksum_success():
     responses.add(responses.PUT, f"{URL}/{ARTIFACT_PATH}", status=200)
 
     responses.add(responses.GET, f"{URL}/api/storage/{ARTIFACT_PATH}", json=FILE_INFO_RESPONSE, status=200)
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory, "info")
     artifact = artifactory.deploy(Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH), checksum_enabled=True)
 
-    artifactory.info.assert_called_once_with(Path(ARTIFACT_PATH))
     assert artifact.model_dump() == FILE_INFO.model_dump()
 
 

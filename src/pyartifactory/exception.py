@@ -4,9 +4,37 @@ Definition of all exceptions.
 
 from __future__ import annotations
 
+from typing import Self
+
+from requests import HTTPError
+
 
 class ArtifactoryError(Exception):
-    """Generic artifactory exception."""
+    """Generic Artifactory client exception."""
+
+    @classmethod
+    def from_http_error(cls, error: HTTPError) -> Self:
+        """Create an actionable client exception from an HTTP failure.
+
+        Args:
+            error: The requests HTTP error raised for an unsuccessful response.
+
+        Returns:
+            An exception containing the HTTP status and a bounded server response.
+        """
+        response = error.response
+        if response is None:
+            return cls(str(error) or "Artifactory request failed without a response")
+
+        reason = f" {response.reason}" if response.reason else ""
+        message = f"Artifactory request failed with HTTP {response.status_code}{reason}"
+        response_detail = " ".join(response.text.split())
+        if response_detail:
+            maximum_detail_length = 500
+            if len(response_detail) > maximum_detail_length:
+                response_detail = f"{response_detail[:maximum_detail_length]}..."
+            message = f"{message}: {response_detail}"
+        return cls(message)
 
 
 class UserAlreadyExistsError(ArtifactoryError):
