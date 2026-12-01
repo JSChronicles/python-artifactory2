@@ -4,20 +4,27 @@ Definition of artifactory base object.
 
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from types import TracebackType
+from typing import Any, Self
 
-import requests
-from requests import Response
+from requests import Response, Session
 
 from pyartifactory.models import AuthModel
 
 
 class ArtifactoryObject:
-    """Models the artifactory object."""
+    """Base client for an Artifactory API namespace."""
 
-    def __init__(self, artifactory: AuthModel) -> None:
+    def __init__(self, artifactory: AuthModel, session: Session | None = None) -> None:
+        """Initialize an Artifactory API namespace.
+
+        Args:
+            artifactory: Validated connection and authentication settings.
+            session: Optional shared requests session. The caller retains ownership
+                of an injected session.
+        """
         self._artifactory = artifactory
-        self._auth: Optional[Tuple[str, str]] = None
+        self._auth: tuple[str, str] | None = None
 
         if self._artifactory.auth is not None:
             self._auth = (self._artifactory.auth[0], self._artifactory.auth[1].get_secret_value())
@@ -27,70 +34,70 @@ class ArtifactoryObject:
         self._verify = self._artifactory.verify
         self._cert = self._artifactory.cert
         self._timeout = self._artifactory.timeout
-        self.session = requests.Session()
+        self._owns_session = session is None
+        self.session = session if session is not None else Session()
 
-    def _get(self, route: str, **kwargs) -> Response:
-        """
-        :param route: API Route
-        :param kwargs: Additional parameters to add the request
-        :returns  An HTTP response
-        """
+    def __enter__(self) -> Self:
+        """Return this client as a context manager."""
+        return self
+
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: TracebackType | None
+    ) -> None:
+        """Release an internally created HTTP session."""
+        self.close()
+
+    def close(self) -> None:
+        """Close the HTTP session when this client created it."""
+        if self._owns_session:
+            self.session.close()
+
+    def _get(self, route: str, **kwargs: Any) -> Response:
+        """Send a GET request to an Artifactory API route."""
         return self._generic_http_method_request("get", route, **kwargs)
 
-    def _post(self, route: str, **kwargs) -> Response:
-        """
-        :param route: API Route
-        :param kwargs: Additional parameters to add the request
-        :returns  An HTTP response
-        """
+    def _post(self, route: str, **kwargs: Any) -> Response:
+        """Send a POST request to an Artifactory API route."""
         return self._generic_http_method_request("post", route, **kwargs)
 
-    def _put(self, route: str, **kwargs) -> Response:
-        """
-        :param route: API Route
-        :param kwargs: Additional parameters to add the request
-        :returns  An HTTP response
-        """
+    def _put(self, route: str, **kwargs: Any) -> Response:
+        """Send a PUT request to an Artifactory API route."""
         return self._generic_http_method_request("put", route, **kwargs)
 
-    def _delete(self, route: str, **kwargs) -> Response:
-        """
-        :param route: API Route
-        :param kwargs: Additional parameters to add the request
-        :returns  An HTTP response
-        """
+    def _delete(self, route: str, **kwargs: Any) -> Response:
+        """Send a DELETE request to an Artifactory API route."""
         return self._generic_http_method_request("delete", route, **kwargs)
 
-    def _patch(self, route: str, **kwargs) -> Response:
-        """
-        :param route: API Route
-        :param kwargs: Additional parameters to add the request
-        :returns  An HTTP response
-        """
+    def _patch(self, route: str, **kwargs: Any) -> Response:
+        """Send a PATCH request to an Artifactory API route."""
         return self._generic_http_method_request("patch", route, **kwargs)
 
     def _generic_http_method_request(
-        self, method: str, route: str, raise_for_status: bool = True, **kwargs
+        self, method: str, route: str, raise_for_status: bool = True, **kwargs: Any
     ) -> Response:
-        """
-        :param method: HTTP method to use
-        :param route: API Route
-        :param kwargs: Additional parameters to add the request
-        :return: An HTTP response
-        """
+        """Send an HTTP request using the configured connection settings.
 
+        Args:
+            method: HTTP method to use.
+            route: API route relative to the configured Artifactory URL.
+            raise_for_status: Whether to raise for non-successful responses.
+            **kwargs: Additional arguments passed to ``requests.Session.request``.
+
+        Returns:
+            The HTTP response.
+        """
         if self._access_token is not None:
-            headers = kwargs.get("headers", {})
+            headers = dict(kwargs.get("headers") or {})
             headers["Authorization"] = f"Bearer {self._access_token}"
             kwargs["headers"] = headers
-
             auth = None
         else:
             auth = self._auth
 
-        http_method = getattr(self.session, method)
-        response: Response = http_method(
-            f"{self._artifactory.url}/{route}",
+        url = f"{self._artifactory.url.rstrip('/')}/{route.lstrip('/')}"
+        response = self.session.request(
+            method=method.upper(),
+            url=url,
             auth=auth,
             **kwargs,
             verify=self._verify,

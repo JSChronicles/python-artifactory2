@@ -4,7 +4,7 @@ import logging
 from typing import List, Union, overload
 
 import requests
-from requests import Response
+from requests import Response, Session
 
 from pyartifactory.exception import ArtifactoryError, PermissionAlreadyExistsError, PermissionNotFoundError
 from pyartifactory.models import AnyPermission
@@ -18,8 +18,14 @@ logger = logging.getLogger("pyartifactory")
 class ArtifactoryPermission(ArtifactoryObject):
     """Models an artifactory permission."""
 
-    def __init__(self, artifactory: AuthModel) -> None:
-        super().__init__(artifactory)
+    def __init__(self, artifactory: AuthModel, session: Session | None = None) -> None:
+        """Initialize a permission API client.
+
+        Args:
+            artifactory: Validated connection and authentication settings.
+            session: Optional shared requests session.
+        """
+        super().__init__(artifactory, session)
         if self._api_version == 2:
             self._uri = "v2/security/permissions"
         if self._api_version == 1:

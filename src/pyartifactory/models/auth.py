@@ -4,7 +4,7 @@ Definition of all auth models.
 
 from __future__ import annotations
 
-from typing import Optional, Tuple, Union
+from typing import Literal
 
 from pydantic import BaseModel, SecretStr
 
@@ -13,12 +13,12 @@ class AuthModel(BaseModel):
     """Models an auth response."""
 
     url: str
-    auth: Optional[Tuple[str, SecretStr]] = None
-    access_token: Optional[str] = None
-    verify: Union[bool, str] = True
-    cert: Optional[str] = None
-    api_version: int = 1
-    timeout: Optional[int] = None
+    auth: tuple[str, SecretStr] | None = None
+    access_token: str | None = None
+    verify: bool | str = True
+    cert: str | None = None
+    api_version: Literal[1, 2] = 1
+    timeout: int | None = None
 
 
 class ApiKeyModel(BaseModel):
@@ -37,7 +37,7 @@ class AccessTokenModel(BaseModel):
     """Model an access token."""
 
     access_token: str
-    expires_in: Optional[int] = 3600
+    expires_in: int | None = 3600
     scope: str
-    refresh_token: Optional[str] = None
+    refresh_token: str | None = None
     token_type: str
