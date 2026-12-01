@@ -27,6 +27,15 @@ USER = UserResponse.model_validate(USER_PAYLOAD)
 NEW_USER = NewUser(name="test_user", password="test", email="test.test@test.com")  # noqa: S106
 
 
+def test_user_model_exposes_only_snake_case_attributes() -> None:
+    wire_data = USER.model_dump(by_alias=True)
+
+    assert USER.profile_updatable is True
+    assert USER.disable_ui_access is False
+    assert wire_data["profile_updatable"] is True
+    assert not hasattr(USER, "profileUpdatable")
+
+
 @responses.activate
 def test_create_user_reports_conflict() -> None:
     responses.add(responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409)

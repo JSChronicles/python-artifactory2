@@ -1,11 +1,11 @@
-# PyArtifactory
+# PyArtifactory2
 
-[![Python Tests](https://github.com/anancarv/python-artifactory/actions/workflows/pytest.yaml/badge.svg)](https://github.com/anancarv/python-artifactory/actions/workflows/pytest.yaml)
-[![PyPI version](https://badge.fury.io/py/pyartifactory.svg)](https://badge.fury.io/py/pyartifactory)
+[![Python Tests](https://github.com/JSChronicles/python-artifactory2/actions/workflows/pytest.yaml/badge.svg)](https://github.com/JSChronicles/python-artifactory2/actions/workflows/pytest.yaml)
+[![PyPI version](https://badge.fury.io/py/pyartifactory2.svg)](https://badge.fury.io/py/pyartifactory2)
 ![Code style: Ruff](https://img.shields.io/badge/code%20style-Ruff-d7ff64.svg)
 
 
-`pyartifactory` is a Python library to access the [Artifactory REST API](https://www.jfrog.com/confluence/display/RTF/Artifactory+REST+API).
+`PyArtifactory2` is a Python library to access the [Artifactory REST API](https://www.jfrog.com/confluence/display/RTF/Artifactory+REST+API). The distribution is installed as `pyartifactory2` and imported as `pyartifactory`.
 
 This library enables you to manage Artifactory resources such as users, groups, permissions, repositories, artifacts and access tokens in your applications. It uses modern Python 3.14+ type hints.
 
@@ -13,7 +13,7 @@ This library enables you to manage Artifactory resources such as users, groups, 
 
 - [Requirements](#requirements)
 - [Install](#install)
-- [Migration to 3.x](#migration-to-3x)
+- [Versioning](#versioning)
 - [Usage](#usage)
   * [Authentication](#authentication)
     + [Basic authentication](#basic-authentication)
@@ -69,28 +69,12 @@ This library enables you to manage Artifactory resources such as users, groups, 
 ## Install
 
 ```python
-pip install pyartifactory
+pip install pyartifactory2
 ```
 
-## Migration to 3.x
+## Versioning
 
-Version 3 intentionally removes compatibility aliases so each resource client has one consistent API:
-
-| PyArtifactory 2.x | PyArtifactory 3.x |
-| --- | --- |
-| `Artifactory(..., api_version=2)` | `Artifactory(...)` |
-| `art.repositories.get_repo(name)` | `art.repositories.get(name)` |
-| `art.repositories.create_repo(repository)` | `art.repositories.create(repository)` |
-| `art.repositories.update_repo(repository)` | `art.repositories.update(repository)` |
-| `art.builds.get_build_runs(name)` | `art.builds.get_runs(name)` |
-| `art.builds.get_build_info(name, number)` | `art.builds.get(name, number)` |
-| `art.builds.create_build(request)` | `art.builds.create(request)` |
-| `art.builds.promote_build(name, number, request)` | `art.builds.promote(name, number, request)` |
-| `art.builds.build_rename(name, new_name)` | `art.builds.rename(name, new_name)` |
-| `art.builds.build_diff(name, number, older)` | `art.builds.diff(name, number, older)` |
-| `properties.to_query_string()` | `properties.to_query_params()` |
-
-User, group, and permission management now exclusively targets JFrog Access API v2.
+PyArtifactory2 begins at version `0.2.0`. During `0.x` development, conventional `feat:` commits and breaking changes (`feat!:` or a `BREAKING CHANGE:` footer) advance the minor version. For example, either type advances `0.2.0` to `0.3.0`. Fixes advance the patch version.
 
 ## Usage
 
@@ -625,19 +609,22 @@ art.builds.create(build_create_request)
 
 #### Promote a build
 ```python
-build_promote_request = BuildPromotionRequest(sourceRepo="<source-jfrog-repo>", targetRepo="<target-jfrog-repo>")
+build_promote_request = BuildPromotionRequest(source_repo="<source-jfrog-repo>", target_repo="<target-jfrog-repo>")
 promote_build: BuildPromotionResult = art.builds.promote("<build_name>", "<build_number>", build_promote_request)
 ```
 
 #### Delete one or more builds
 ```python
-build_delete_request = BuildDeleteRequest(buildName="<build_name>", buildNumbers=["<build_number>", "<another_build_number>", ...])
+build_delete_request = BuildDeleteRequest(
+    build_name="<build_name>",
+    build_numbers=["<build_number>", "<another_build_number>", ...],
+)
 art.builds.delete(build_delete_request)
 ```
 
 #### Delete all build numbers of a build
 ```python
-build_delete_request = BuildDeleteRequest(buildName="<build_name>", deleteAll=True)
+build_delete_request = BuildDeleteRequest(build_name="<build_name>", delete_all=True)
 art.builds.delete(build_delete_request)
 ```
 

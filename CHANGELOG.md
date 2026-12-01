@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 ### Breaking changes
 
+- Established the new `PyArtifactory2` distribution at version `0.2.0` while retaining the `pyartifactory` import namespace.
+- Renamed public user, group, and build model attributes to snake_case; JFrog field names now exist only at the validation and serialization boundary.
 - Removed the unused `api_version` client argument; user, group, and permission operations now have one Access API v2 contract.
 - Standardized repository operations as `get`, `create`, and `update`, replacing `get_repo`, `create_repo`, and `update_repo`.
 - Standardized build operations as `get_runs`, `get`, `create`, `promote`, `rename`, and `diff`, replacing the redundant `*_build*` method names.

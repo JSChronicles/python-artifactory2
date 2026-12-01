@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
 
 
 class SimpleUser(BaseModel):
@@ -14,7 +14,7 @@ class SimpleUser(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    name: str = Field(validation_alias=AliasChoices("username", "name"), serialization_alias="username")
+    name: str = Field(alias="username")
     uri: str
     realm: str | None = None
     status: str | None = None
@@ -28,23 +28,11 @@ class BaseUserModel(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    name: str = Field(validation_alias=AliasChoices("username", "name"), serialization_alias="username")
+    name: str = Field(alias="username")
     admin: bool | None = False
-    profileUpdatable: bool | None = Field(
-        default=True,
-        validation_alias=AliasChoices("profile_updatable", "profileUpdatable"),
-        serialization_alias="profile_updatable",
-    )
-    disableUIAccess: bool | None = Field(
-        default=False,
-        validation_alias=AliasChoices("disable_ui_access", "disableUIAccess"),
-        serialization_alias="disable_ui_access",
-    )
-    internalPasswordDisabled: bool | None = Field(
-        default=False,
-        validation_alias=AliasChoices("internal_password_disabled", "internalPasswordDisabled"),
-        serialization_alias="internal_password_disabled",
-    )
+    profile_updatable: bool | None = True
+    disable_ui_access: bool | None = False
+    internal_password_disabled: bool | None = False
     groups: list[str] | None = None
 
 
@@ -66,13 +54,9 @@ class UserResponse(BaseUserModel):
     """Models a user response."""
 
     email: EmailStr
-    lastLoggedIn: datetime | None = Field(
-        default=None,
-        validation_alias=AliasChoices("last_logged_in", "lastLoggedIn"),
-        serialization_alias="last_logged_in",
-    )
+    last_logged_in: datetime | None = None
     realm: str | None = None
     status: str | None = None
-    effectiveAdmin: bool | None = Field(default=None, validation_alias="effective_admin")
-    passwordExpired: bool | None = Field(default=None, validation_alias="password_expired")
-    passwordLastModified: datetime | None = Field(default=None, validation_alias="password_last_modified")
+    effective_admin: bool | None = None
+    password_expired: bool | None = None
+    password_last_modified: datetime | None = None

@@ -76,7 +76,7 @@ class ArtifactoryBuild(ArtifactoryObject):
             # Other exceptions from get() are forwarded to the caller.
             try:
                 # build does not exist, can be created here
-                self._put(f"api/{self._uri}", json=create_build_request.model_dump())
+                self._put(f"api/{self._uri}", json=create_build_request.model_dump(by_alias=True))
                 __LOGGER__.debug(
                     f"Build {create_build_request.number} in {create_build_request.name} successfully created"
                 )
@@ -108,11 +108,12 @@ class ArtifactoryBuild(ArtifactoryObject):
         else:
             try:
                 response = self._post(
-                    f"api/{self._uri}/promote/{encoded_name}/{encoded_number}", json=promotion_request.model_dump()
+                    f"api/{self._uri}/promote/{encoded_name}/{encoded_number}",
+                    json=promotion_request.model_dump(by_alias=True),
                 )
                 __LOGGER__.debug(
                     f"Build {build_number} in {build_name} promoted from "
-                    f"{promotion_request.sourceRepo} to {promotion_request.targetRepo}"
+                    f"{promotion_request.source_repo} to {promotion_request.target_repo}"
                 )
             except ArtifactoryError as error:
                 self._raise_exception(error)
@@ -128,21 +129,22 @@ class ArtifactoryBuild(ArtifactoryObject):
     def delete(self, delete_build: BuildDeleteRequest) -> None:
         """Delete selected build numbers or all runs of a build."""
         try:
-            if delete_build.buildNumbers:
-                for _build_number in delete_build.buildNumbers:
+            if delete_build.build_numbers:
+                for build_number in delete_build.build_numbers:
                     self._get(
-                        f"api/{self._uri}/{quote_path_segment(delete_build.buildName)}/"
-                        f"{quote_path_segment(_build_number)}"
+                        f"api/{self._uri}/{quote_path_segment(delete_build.build_name)}/"
+                        f"{quote_path_segment(build_number)}"
                     )
                 # all build numbers exist
 
-            self._post(f"api/{self._uri}/delete", json=delete_build.model_dump())
+            excluded_fields = {"build_numbers"} if delete_build.delete_all else set()
+            self._post(f"api/{self._uri}/delete", json=delete_build.model_dump(by_alias=True, exclude=excluded_fields))
 
-            if delete_build.buildNumbers:
-                build_numbers = ",".join(delete_build.buildNumbers)
-                __LOGGER__.debug(f"Builds {build_numbers} deleted from {delete_build.buildName}")
+            if delete_build.build_numbers:
+                build_numbers = ",".join(delete_build.build_numbers)
+                __LOGGER__.debug(f"Builds {build_numbers} deleted from {delete_build.build_name}")
             else:
-                __LOGGER__.debug(f"Deleted all builds of {delete_build.buildName}")
+                __LOGGER__.debug(f"Deleted all builds of {delete_build.build_name}")
         except ArtifactoryError as error:
             self._raise_exception(error)
 

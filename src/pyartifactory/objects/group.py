@@ -62,13 +62,13 @@ class ArtifactoryGroup(ArtifactoryObject):
         encoded_group_name = quote_path_segment(group_name)
         current = self.get(group_name)
         data = group.model_dump(
-            by_alias=True, exclude={"name", "userNames", "realm"}, exclude_none=True, exclude_unset=True
+            by_alias=True, exclude={"name", "members", "realm"}, exclude_none=True, exclude_unset=True
         )
         if data:
             self._patch(f"{self._uri}/{encoded_group_name}", json=data)
-        if group.userNames is not None:
-            current_members = set(current.userNames or [])
-            requested_members = set(group.userNames)
+        if group.members is not None:
+            current_members = set(current.members or [])
+            requested_members = set(group.members)
             self._patch(
                 f"{self._uri}/{encoded_group_name}/members",
                 json={

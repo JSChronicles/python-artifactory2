@@ -23,6 +23,15 @@ GROUP_PAYLOAD = {
 GROUP = Group.model_validate(GROUP_PAYLOAD)
 
 
+def test_group_model_exposes_only_snake_case_attributes() -> None:
+    wire_data = GROUP.model_dump(by_alias=True)
+
+    assert GROUP.auto_join is False
+    assert GROUP.members == ["user1"]
+    assert wire_data["members"] == ["user1"]
+    assert not hasattr(GROUP, "userNames")
+
+
 @responses.activate
 def test_create_group_reports_conflict() -> None:
     responses.add(responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409)
@@ -68,12 +77,12 @@ def test_update_group_and_members_success() -> None:
     responses.add(responses.PATCH, f"{ACCESS_URL}/{GROUP.name}", json=updated_payload, status=200)
     responses.add(responses.PATCH, f"{ACCESS_URL}/{GROUP.name}/members", json=["user2"], status=200)
     responses.add(responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=updated_payload, status=200)
-    update = Group(name=GROUP.name, description="Updated", userNames=["user2"])
+    update = Group(name=GROUP.name, description="Updated", members=["user2"])
 
     updated = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH)).update(update)
 
     assert updated.description == "Updated"
-    assert updated.userNames == ["user2"]
+    assert updated.members == ["user2"]
 
 
 @responses.activate

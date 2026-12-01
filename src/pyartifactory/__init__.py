@@ -32,4 +32,4 @@ __all__ = [
 ]
 
 with contextlib.suppress(PackageNotFoundError):
-    __version__ = version("pyartifactory")
+    __version__ = version("pyartifactory2")
