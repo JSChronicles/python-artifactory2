@@ -1,34 +1,39 @@
-# Development - Contributing
+# Development and contributing
 
-# Requirements
-* [poetry](https://github.com/python-poetry/poetry): For dependency management and packaging in Python
-* [pre-commit][pre-commit]: For identifying code issues before submission to code review
+## Requirements
 
-## Developing
+- [uv](https://docs.astral.sh/uv/) for Python installation, dependency management, and packaging
+- Git for source control
 
-To start working on this project, here are some guidelines to set up your environment:
-  1. `git clone https://github.com/anancarv/python-artifactory.git`
-  2. `cd python-artifactory`
-  3. [Install poetry](https://python-poetry.org/docs/#installation)
-  4. Activate virtualenv`poetry shell`
-  5. Install dependencies: `poetry install`
-  6. Run `pre-commit install --install-hooks` to install [precommit hooks][pre-commit]
+The project supports Python 3.14 and 3.15. uv installs a compatible interpreter automatically when needed.
 
-After having installed pre-commit, before each commit, pre-commit hooks are run to:
-* check code formatting
-* detect secrets
-* create TOC in README
-* check code typing
-* find common security issues in Python code
+## Set up the project
 
-
-## Tests
-
-Tests are run with [Pytest](https://docs.pytest.org/en/latest/).
 ```bash
-pytest --cov=pyartifactory --cov-branch
+git clone https://github.com/anancarv/python-artifactory.git
+cd python-artifactory
+uv sync --all-groups
+uv run prek install
 ```
 
-Please, make sure to write tests for each feature you want to implement.
+The package uses a `src/` layout, so run development commands through uv to ensure tests exercise the installed project.
 
-[pre-commit]: https://github.com/pre-commit/pre-commit
+## Validate changes
+
+```bash
+uv lock --check
+uv run ruff format --check .
+uv run ruff check .
+uv run ty check
+uv run pytest
+uv build
+```
+
+To apply the formatter and safe lint fixes:
+
+```bash
+uv run ruff format .
+uv run ruff check --fix .
+```
+
+Ruff is the project's only formatter and linter. Add or update tests for every behavioral change.

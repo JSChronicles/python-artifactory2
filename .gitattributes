@@ -1,0 +1,2 @@
+# Auto-detect text files and normalize repository and working-tree line endings.
+* text=auto eol=lf

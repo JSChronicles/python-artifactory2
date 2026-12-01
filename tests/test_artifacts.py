@@ -7,8 +7,17 @@ import pytest
 import responses
 
 from pyartifactory import ArtifactoryArtifact
-from pyartifactory.exception import ArtifactNotFoundError, ArtifactoryError, BadPropertiesError, PropertyNotFoundError
-from pyartifactory.models import ArtifactPropertiesResponse, ArtifactStatsResponse, AuthModel
+from pyartifactory.exception import (
+    ArtifactNotFoundError,
+    ArtifactoryError,
+    BadPropertiesError,
+    PropertyNotFoundError,
+)
+from pyartifactory.models import (
+    ArtifactPropertiesResponse,
+    ArtifactStatsResponse,
+    AuthModel,
+)
 from pyartifactory.models.artifact import (
     ArtifactFileInfoResponse,
     ArtifactFolderInfoResponse,
@@ -27,8 +36,7 @@ ARTIFACT_SHORT_PATH = "/file.txt"
 NX_ARTIFACT_PATH = f"{ARTIFACT_REPO}/nx_file.txt"
 LOCAL_FILE_LOCATION = "tests/test_artifacts.py"
 ARTIFACT_ONE_PROPERTY = ArtifactPropertiesResponse(
-    uri=f"{URL}/api/storage/{ARTIFACT_PATH}",
-    properties={"prop1": ["value"]},
+    uri=f"{URL}/api/storage/{ARTIFACT_PATH}", properties={"prop1": ["value"]}
 )
 ARTIFACT_MULTIPLE_PROPERTIES = ArtifactPropertiesResponse(
     uri=f"{URL}/api/storage/{ARTIFACT_PATH}",
@@ -55,9 +63,7 @@ FOLDER_INFO = ArtifactFolderInfoResponse(**FOLDER_INFO_RESPONSE)
 CHILD1_FOLDER_INFO_RESPONSE = FOLDER_INFO_RESPONSE.copy()
 CHILD1_FOLDER_INFO_RESPONSE["uri"] = f"{URL}/api/storage/{ARTIFACT_REPO}/child1"
 CHILD1_FOLDER_INFO_RESPONSE["path"] = "/child1"
-CHILD1_FOLDER_INFO_RESPONSE["children"] = [
-    {"uri": "/grandchild", "folder": "false"},
-]
+CHILD1_FOLDER_INFO_RESPONSE["children"] = [{"uri": "/grandchild", "folder": "false"}]
 CHILD1_FOLDER_INFO = ArtifactFolderInfoResponse(**CHILD1_FOLDER_INFO_RESPONSE)
 
 FILE_INFO_RESPONSE = {
@@ -125,13 +131,27 @@ LIST_ARTIFACTS = ArtifactListResponse(**LIST_ARTIFACTS_RESPONSE)
 
 ARTIFACT_STATS = ArtifactStatsResponse(
     uri="my_uri",
-    downloadCount=0,
-    lastDownloaded=0,
-    remoteDownloadCount=0,
-    remoteLastDownloaded=0,
+    download_count=0,
+    last_downloaded=0,
+    remote_download_count=0,
+    remote_last_downloaded=0,
 )
 
 CURRENT_FOLDER = Path(__file__).parent
+
+
+def test_artifact_model_uses_snake_case_attributes_and_jfrog_aliases() -> None:
+    artifact = ArtifactFileInfoResponse.model_validate(FILE_INFO_RESPONSE)
+
+    assert artifact.created_by == "userY"
+    assert artifact.download_uri == f"{URL}/api/storage/{ARTIFACT_PATH}"
+    assert artifact.original_checksums is not None
+    assert not hasattr(artifact, "createdBy")
+    assert not hasattr(artifact, "downloadUri")
+    assert (
+        artifact.model_dump(by_alias=True)["originalChecksums"]
+        == FILE_INFO_RESPONSE["originalChecksums"]
+    )
 
 
 @responses.activate
@@ -162,7 +182,7 @@ def test_get_artifact_file_info_success():
 
 
 @responses.activate
-def test_deploy_artifact_success(mocker):
+def test_deploy_artifact_success():
     responses.add(responses.PUT, f"{URL}/{ARTIFACT_PATH}", status=200)
 
     responses.add(
@@ -172,10 +192,8 @@ def test_deploy_artifact_success(mocker):
         status=200,
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory, "info")
     artifact = artifactory.deploy(Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH))
 
-    artifactory.info.assert_called_once_with(Path(ARTIFACT_PATH))
     assert artifact.model_dump() == FILE_INFO.model_dump()
 
 
@@ -188,7 +206,9 @@ def test_download_artifact_success(tmp_path):
         status=200,
         json=FILE_INFO_RESPONSE,
     )
-    responses.add(responses.GET, f"{URL}/{ARTIFACT_PATH}", json=artifact_name, status=200)
+    responses.add(
+        responses.GET, f"{URL}/{ARTIFACT_PATH}", json=artifact_name, status=200
+    )
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     artifact = artifactory.download(ARTIFACT_PATH, str(tmp_path.resolve()))
@@ -206,7 +226,9 @@ def test_stream_artifact_success():
         status=200,
         json=FILE_INFO_RESPONSE,
     )
-    responses.add(responses.GET, f"{URL}/{ARTIFACT_PATH}", json=artifact_name, status=200)
+    responses.add(
+        responses.GET, f"{URL}/{ARTIFACT_PATH}", json=artifact_name, status=200
+    )
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     artifact_stream = artifactory.stream(ARTIFACT_PATH)
@@ -255,7 +277,9 @@ def test_download_folder_success(tmp_path, requested_path):
         json="/child1/grandchild",
         status=200,
     )
-    responses.add(responses.GET, f"{URL}/{ARTIFACT_REPO}/child2", json="/child2", status=200)
+    responses.add(
+        responses.GET, f"{URL}/{ARTIFACT_REPO}/child2", json="/child2", status=200
+    )
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     artifact = artifactory.download(requested_path, str(tmp_path.resolve()))
@@ -263,6 +287,28 @@ def test_download_folder_success(tmp_path, requested_path):
     assert artifact == Path(tmp_path.resolve() / ARTIFACT_REPO)
     assert (tmp_path / f"{ARTIFACT_REPO}" / "child1" / "grandchild").is_file()
     assert (tmp_path / f"{ARTIFACT_REPO}" / "child2").is_file()
+
+
+@responses.activate
+def test_download_rejects_server_path_outside_destination(tmp_path: Path) -> None:
+    malicious_response = {
+        **FILE_INFO_RESPONSE,
+        "repo": ARTIFACT_REPO,
+        "path": "/../../escape.txt",
+    }
+    responses.add(
+        responses.GET,
+        f"{URL}/api/storage/{ARTIFACT_REPO}",
+        status=200,
+        json=malicious_response,
+    )
+
+    artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
+
+    with pytest.raises(ValueError, match="escapes the download destination"):
+        artifactory.download(ARTIFACT_REPO, str(tmp_path))
+
+    assert not (tmp_path.parent / "escape.txt").exists()
 
 
 @responses.activate
@@ -303,7 +349,9 @@ def test_get_artifact_multiple_properties_with_non_existing_properties_success()
     )
 
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
-    artifact_properties = artifactory.properties(ARTIFACT_PATH, ["prop1", "prop2", "non_existing_prop"])
+    artifact_properties = artifactory.properties(
+        ARTIFACT_PATH, ["prop1", "prop2", "non_existing_prop"]
+    )
     assert artifact_properties.model_dump() == ARTIFACT_MULTIPLE_PROPERTIES.model_dump()
 
 
@@ -372,7 +420,7 @@ def test_get_artifact_stats_success():
     responses.add(
         responses.GET,
         f"{URL}/api/storage/{ARTIFACT_PATH}?stats",
-        json=ARTIFACT_STATS.model_dump(),
+        json=ARTIFACT_STATS.model_dump(by_alias=True),
         status=200,
     )
 
@@ -385,7 +433,8 @@ def test_get_artifact_stats_success():
 def test_copy_artifact_success():
     responses.add(
         responses.POST,
-        f"{URL}/api/copy/{ARTIFACT_PATH}?to={ARTIFACT_NEW_PATH}&dry=0",
+        f"{URL}/api/copy/{ARTIFACT_PATH}?to=%2F{ARTIFACT_NEW_PATH}&dry=0",
+        json={"messages": [{"level": "INFO", "message": "copied"}]},
         status=200,
     )
     responses.add(
@@ -404,7 +453,8 @@ def test_copy_artifact_success():
 def test_move_artifact_success():
     responses.add(
         responses.POST,
-        f"{URL}/api/move/{ARTIFACT_PATH}?to={ARTIFACT_NEW_PATH}&dry=0",
+        f"{URL}/api/move/{ARTIFACT_PATH}?to=%2F{ARTIFACT_NEW_PATH}&dry=0",
+        json={"messages": [{"level": "INFO", "message": "moved"}]},
         status=200,
     )
     responses.add(
@@ -417,6 +467,41 @@ def test_move_artifact_success():
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     artifact_moved = artifactory.move(ARTIFACT_PATH, ARTIFACT_NEW_PATH)
     assert artifact_moved.model_dump() == FILE_INFO.model_dump()
+
+
+@responses.activate
+@pytest.mark.parametrize("operation", ["copy", "move"])
+def test_copy_or_move_dryrun_returns_server_result_without_reading_destination(
+    operation,
+):
+    responses.add(
+        responses.POST,
+        f"{URL}/api/{operation}/{ARTIFACT_PATH}?to=%2F{ARTIFACT_NEW_PATH}&dry=1",
+        json={"messages": [{"level": "INFO", "message": "dry run successful"}]},
+        status=200,
+    )
+    artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
+
+    result = getattr(artifactory, operation)(
+        ARTIFACT_PATH, f"/{ARTIFACT_NEW_PATH}", dryrun=True
+    )
+
+    assert result.messages[0].message == "dry run successful"
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_copy_reports_error_message_from_successful_http_response():
+    responses.add(
+        responses.POST,
+        f"{URL}/api/copy/{ARTIFACT_PATH}?to=%2F{ARTIFACT_NEW_PATH}&dry=1",
+        json={"messages": [{"level": "ERROR", "message": "target is invalid"}]},
+        status=200,
+    )
+    artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
+
+    with pytest.raises(ArtifactoryError, match="target is invalid"):
+        artifactory.copy(ARTIFACT_PATH, ARTIFACT_NEW_PATH, dryrun=True)
 
 
 @responses.activate
@@ -445,7 +530,9 @@ def test_set_property_success():
         status=200,
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
-    set_properties_response = artifactory.set_properties(ARTIFACT_PATH, ARTIFACT_MULTIPLE_PROPERTIES.properties)
+    set_properties_response = artifactory.set_properties(
+        ARTIFACT_PATH, ARTIFACT_MULTIPLE_PROPERTIES.properties
+    )
     assert set_properties_response == ARTIFACT_MULTIPLE_PROPERTIES
 
 
@@ -486,7 +573,9 @@ def test_deploy_artifact_with_properties_success():
 @responses.activate
 def test_deploy_artifact_with_multiple_properties_success():
     properties_param_str = ";".join(
-        f"{k}={value}" for k, values in ARTIFACT_MULTIPLE_PROPERTIES.properties.items() for value in values
+        f"{k}={value}"
+        for k, values in ARTIFACT_MULTIPLE_PROPERTIES.properties.items()
+        for value in values
     )
     responses.add(
         responses.PUT,
@@ -529,13 +618,14 @@ def test_set_property_fail_artifact_not_found():
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(ArtifactNotFoundError):
-        set_property_response = artifactory.set_properties(NX_ARTIFACT_PATH, ARTIFACT_ONE_PROPERTY.properties)
-        assert set_property_response is None
+        artifactory.set_properties(NX_ARTIFACT_PATH, ARTIFACT_ONE_PROPERTY.properties)
 
 
 @responses.activate
 def test_set_property_fail_bad_value():
-    properties_param_str = urllib.parse.quote_plus(f"{BAD_PROPERTY_NAME}={BAD_PROPERTY_VALUE}")
+    properties_param_str = urllib.parse.quote_plus(
+        f"{BAD_PROPERTY_NAME}={BAD_PROPERTY_VALUE}"
+    )
     responses.add(
         responses.PUT,
         f"{URL}/api/storage/{ARTIFACT_PATH}?recursive=1&properties={properties_param_str}",
@@ -543,8 +633,9 @@ def test_set_property_fail_bad_value():
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(BadPropertiesError):
-        set_property_response = artifactory.set_properties(ARTIFACT_PATH, {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]})
-        assert set_property_response is None
+        artifactory.set_properties(
+            ARTIFACT_PATH, {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]}
+        )
 
 
 @responses.activate
@@ -552,7 +643,11 @@ def test_update_property_success():
     responses.add(
         responses.PATCH,
         f"{URL}/api/metadata/{ARTIFACT_PATH}?recursiveProperties=1",
-        match=[responses.matchers.json_params_matcher({"props": ARTIFACT_MULTIPLE_PROPERTIES.properties})],
+        match=[
+            responses.matchers.json_params_matcher(
+                {"props": ARTIFACT_MULTIPLE_PROPERTIES.properties}
+            )
+        ],
         status=200,
     )
     responses.add(
@@ -562,7 +657,9 @@ def test_update_property_success():
         status=200,
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
-    update_properties_response = artifactory.update_properties(ARTIFACT_PATH, ARTIFACT_MULTIPLE_PROPERTIES.properties)
+    update_properties_response = artifactory.update_properties(
+        ARTIFACT_PATH, ARTIFACT_MULTIPLE_PROPERTIES.properties
+    )
     assert update_properties_response == ARTIFACT_MULTIPLE_PROPERTIES
 
 
@@ -571,13 +668,18 @@ def test_update_property_fail_artifact_not_found():
     responses.add(
         responses.PATCH,
         f"{URL}/api/metadata/{NX_ARTIFACT_PATH}?recursiveProperties=1",
-        match=[responses.matchers.json_params_matcher({"props": ARTIFACT_ONE_PROPERTY.properties})],
+        match=[
+            responses.matchers.json_params_matcher(
+                {"props": ARTIFACT_ONE_PROPERTY.properties}
+            )
+        ],
         status=400,
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(ArtifactoryError):
-        update_properties_response = artifactory.update_properties(NX_ARTIFACT_PATH, ARTIFACT_ONE_PROPERTY.properties)
-        assert update_properties_response is None
+        artifactory.update_properties(
+            NX_ARTIFACT_PATH, ARTIFACT_ONE_PROPERTY.properties
+        )
 
 
 @responses.activate
@@ -585,16 +687,18 @@ def test_update_property_fail_bad_value():
     responses.add(
         responses.PATCH,
         f"{URL}/api/metadata/{ARTIFACT_PATH}?recursiveProperties=1",
-        match=[responses.matchers.json_params_matcher({"props": {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]}})],
+        match=[
+            responses.matchers.json_params_matcher(
+                {"props": {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]}}
+            )
+        ],
         status=400,
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
     with pytest.raises(ArtifactoryError):
-        update_properties_response = artifactory.update_properties(
-            ARTIFACT_PATH,
-            {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]},
+        artifactory.update_properties(
+            ARTIFACT_PATH, {BAD_PROPERTY_NAME: [BAD_PROPERTY_VALUE]}
         )
-        assert update_properties_response is None
 
 
 @pytest.mark.parametrize(
@@ -623,13 +727,11 @@ def test_update_property_fail_bad_value():
         ),
     ],
 )
-def test_checksum_defined_file(file_path: Path, expected_sha1: str, expected_md5: str, expected_sha256: str):
+def test_checksum_defined_file(
+    file_path: Path, expected_sha1: str, expected_md5: str, expected_sha256: str
+):
     result = Checksums.generate(file_path)
-    expected = Checksums(
-        sha1=expected_sha1,
-        md5=expected_md5,
-        sha256=expected_sha256,
-    )
+    expected = Checksums(sha1=expected_sha1, md5=expected_md5, sha256=expected_sha256)
     assert result == expected
 
 
@@ -682,7 +784,7 @@ def test_get_hasher_type_error_thrown():
 
 
 @responses.activate
-def test_deploy_artifact_with_checksum_success(mocker):
+def test_deploy_artifact_with_checksum_success():
     responses.add(responses.PUT, f"{URL}/{ARTIFACT_PATH}", status=200)
 
     responses.add(
@@ -692,10 +794,10 @@ def test_deploy_artifact_with_checksum_success(mocker):
         status=200,
     )
     artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory, "info")
-    artifact = artifactory.deploy(Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH), checksum_enabled=True)
+    artifact = artifactory.deploy(
+        Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH), checksum_enabled=True
+    )
 
-    artifactory.info.assert_called_once_with(Path(ARTIFACT_PATH))
     assert artifact.model_dump() == FILE_INFO.model_dump()
 
 
@@ -705,7 +807,9 @@ def test_deploy_artifact_with_checksum_error_404():
 
     with pytest.raises(ArtifactNotFoundError):
         artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
-        artifactory.deploy(Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH), checksum_enabled=True)
+        artifactory.deploy(
+            Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH), checksum_enabled=True
+        )
 
 
 @responses.activate
@@ -714,4 +818,6 @@ def test_deploy_artifact_with_checksum_error_but_other_than_404():
 
     with pytest.raises(ArtifactoryError):
         artifactory = ArtifactoryArtifact(AuthModel(url=URL, auth=AUTH))
-        artifactory.deploy(Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH), checksum_enabled=True)
+        artifactory.deploy(
+            Path(LOCAL_FILE_LOCATION), Path(ARTIFACT_PATH), checksum_enabled=True
+        )

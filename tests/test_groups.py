@@ -5,158 +5,117 @@ import responses
 
 from pyartifactory import ArtifactoryGroup
 from pyartifactory.exception import GroupAlreadyExistsError, GroupNotFoundError
-from pyartifactory.models import AuthModel, Group, PasswordModel
+from pyartifactory.models import AuthModel, Group, SimpleGroup
 
 URL = "http://localhost:8080/artifactory"
+ACCESS_URL = "http://localhost:8080/access/api/v2/groups"
 AUTH = ("user", "password_or_apiKey")
-NEW_GROUP = Group(name="test_group", description="test_group")
-GROUP_WITH_USERS = Group(name="test_group", userNames=["user1", "user2"])
-PASSWORD = PasswordModel(password="test")  # noqa: S106
+GROUP_PAYLOAD = {
+    "name": "test_group",
+    "description": "Test group",
+    "auto_join": False,
+    "admin_privileges": False,
+    "realm": "internal",
+    "members": ["user1"],
+    "manage_resources": False,
+    "manage_webhook": False,
+}
+GROUP = Group.model_validate(GROUP_PAYLOAD)
+
+
+def test_group_model_exposes_only_snake_case_attributes() -> None:
+    wire_data = GROUP.model_dump(by_alias=True)
+
+    assert GROUP.auto_join is False
+    assert GROUP.members == ["user1"]
+    assert wire_data["members"] == ["user1"]
+    assert not hasattr(GROUP, "userNames")
 
 
 @responses.activate
-def test_create_group_fail_if_group_already_exists(mocker):
+def test_create_group_reports_conflict() -> None:
     responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
+        responses.POST, ACCESS_URL, json={"message": "already exists"}, status=409
     )
 
-    artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_group, "get")
     with pytest.raises(GroupAlreadyExistsError):
-        artifactory_group.create(NEW_GROUP)
-
-    artifactory_group.get.assert_called_once_with(NEW_GROUP.name)
+        ArtifactoryGroup(AuthModel(url=URL, auth=AUTH)).create(GROUP)
 
 
 @responses.activate
-def test_create_group_success(mocker):
-    responses.add(responses.GET, f"{URL}/api/security/groups/{NEW_GROUP.name}", status=404)
-    responses.add(
-        responses.PUT,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=201,
-    )
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
-    )
+def test_create_group_success() -> None:
+    responses.add(responses.POST, ACCESS_URL, json=GROUP_PAYLOAD, status=201)
 
-    artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_group, "get")
-    group: Group = artifactory_group.create(NEW_GROUP)
-
-    artifactory_group.get.assert_called_with(NEW_GROUP.name)
-    assert artifactory_group.get.call_count == 2
-    assert group.model_dump() == NEW_GROUP.model_dump()
+    assert ArtifactoryGroup(AuthModel(url=URL, auth=AUTH)).create(GROUP) == GROUP
 
 
 @responses.activate
-def test_get_group_error_not_found():
-    responses.add(responses.GET, f"{URL}/api/security/groups/{NEW_GROUP.name}", status=404)
+def test_get_group_success_and_not_found() -> None:
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=GROUP_PAYLOAD, status=200
+    )
+    responses.add(responses.GET, f"{ACCESS_URL}/missing", status=404)
+    client = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
 
-    artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
+    assert client.get(GROUP.name) == GROUP
     with pytest.raises(GroupNotFoundError):
-        artifactory_group.get(NEW_GROUP.name)
+        client.get("missing")
 
 
 @responses.activate
-def test_get_group_success(mocker):
+def test_list_groups_follows_cursor_pagination() -> None:
+    first = {"group_name": "first", "uri": "/access/api/v2/groups/first"}
+    second = {"group_name": "second", "uri": "/access/api/v2/groups/second"}
     responses.add(
         responses.GET,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}?includeUsers=True",
-        json=GROUP_WITH_USERS.model_dump(),
+        ACCESS_URL,
+        json={"groups": [first], "cursor": "first"},
         status=200,
     )
-
-    artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_group, "get")
-    group = artifactory_group.get(NEW_GROUP.name)
-
-    assert group.model_dump() == GROUP_WITH_USERS.model_dump()
-
-
-@responses.activate
-def test_list_group_success(mocker):
     responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups",
-        json=[NEW_GROUP.model_dump()],
-        status=200,
+        responses.GET, ACCESS_URL, json={"groups": [second], "cursor": ""}, status=200
     )
 
-    artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_group, "list")
-    artifactory_group.list()
+    groups = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH)).list()
 
-    artifactory_group.list.assert_called_once()
+    assert groups == [
+        SimpleGroup.model_validate(first),
+        SimpleGroup.model_validate(second),
+    ]
 
 
 @responses.activate
-def test_update_group_fail_if_group_not_found(mocker):
-    responses.add(responses.GET, f"{URL}/api/security/groups/{NEW_GROUP.name}", status=404)
+def test_update_group_and_members_success() -> None:
+    updated_payload = {**GROUP_PAYLOAD, "description": "Updated", "members": ["user2"]}
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=GROUP_PAYLOAD, status=200
+    )
+    responses.add(
+        responses.PATCH, f"{ACCESS_URL}/{GROUP.name}", json=updated_payload, status=200
+    )
+    responses.add(
+        responses.PATCH,
+        f"{ACCESS_URL}/{GROUP.name}/members",
+        json=["user2"],
+        status=200,
+    )
+    responses.add(
+        responses.GET, f"{ACCESS_URL}/{GROUP.name}", json=updated_payload, status=200
+    )
+    update = Group(name=GROUP.name, description="Updated", members=["user2"])
 
-    artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_group, "get")
+    updated = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH)).update(update)
+
+    assert updated.description == "Updated"
+    assert updated.members == ["user2"]
+
+
+@responses.activate
+def test_delete_group_success_and_not_found() -> None:
+    responses.add(responses.DELETE, f"{ACCESS_URL}/{GROUP.name}", status=204)
+    responses.add(responses.DELETE, f"{ACCESS_URL}/missing", status=404)
+    client = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
+
+    client.delete(GROUP.name)
     with pytest.raises(GroupNotFoundError):
-        artifactory_group.update(NEW_GROUP)
-
-    artifactory_group.get.assert_called_once_with(NEW_GROUP.name)
-
-
-@responses.activate
-def test_update_group_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
-    )
-
-    responses.add(
-        responses.POST,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
-    )
-    artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_group, "get")
-    artifactory_group.update(NEW_GROUP)
-
-    artifactory_group.get.assert_called_with(NEW_GROUP.name)
-    assert artifactory_group.get.call_count == 2
-
-
-@responses.activate
-def test_delete_group_fail_if_group_not_found(mocker):
-    responses.add(responses.GET, f"{URL}/api/security/groups/{NEW_GROUP.name}", status=404)
-
-    artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_group, "get")
-
-    with pytest.raises(GroupNotFoundError):
-        artifactory_group.delete(NEW_GROUP.name)
-
-    artifactory_group.get.assert_called_once_with(NEW_GROUP.name)
-
-
-@responses.activate
-def test_delete_group_success(mocker):
-    responses.add(
-        responses.GET,
-        f"{URL}/api/security/groups/{NEW_GROUP.name}",
-        json=NEW_GROUP.model_dump(),
-        status=200,
-    )
-
-    responses.add(responses.DELETE, f"{URL}/api/security/groups/{NEW_GROUP.name}", status=204)
-    artifactory_group = ArtifactoryGroup(AuthModel(url=URL, auth=AUTH))
-    mocker.spy(artifactory_group, "get")
-    artifactory_group.delete(NEW_GROUP.name)
-
-    artifactory_group.get.assert_called_once_with(NEW_GROUP.name)
+        client.delete("missing")
