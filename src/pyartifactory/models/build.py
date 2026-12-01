@@ -4,11 +4,10 @@ Definition of all build models.
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Self
 
 from pydantic import BaseModel, Field, model_serializer, model_validator
 from pydantic_core import PydanticCustomError
-from typing_extensions import Self
 
 
 class BuildProperties(BaseModel):

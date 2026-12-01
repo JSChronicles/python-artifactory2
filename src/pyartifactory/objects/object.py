@@ -20,10 +20,7 @@ class ArtifactoryObject:
         self._auth: Optional[Tuple[str, str]] = None
 
         if self._artifactory.auth is not None:
-            self._auth = (
-                self._artifactory.auth[0],
-                self._artifactory.auth[1].get_secret_value(),
-            )
+            self._auth = (self._artifactory.auth[0], self._artifactory.auth[1].get_secret_value())
 
         self._access_token = self._artifactory.access_token
         self._api_version = self._artifactory.api_version
@@ -73,11 +70,7 @@ class ArtifactoryObject:
         return self._generic_http_method_request("patch", route, **kwargs)
 
     def _generic_http_method_request(
-        self,
-        method: str,
-        route: str,
-        raise_for_status: bool = True,
-        **kwargs,
+        self, method: str, route: str, raise_for_status: bool = True, **kwargs
     ) -> Response:
         """
         :param method: HTTP method to use

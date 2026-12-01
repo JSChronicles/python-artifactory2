@@ -70,10 +70,7 @@ class ArtifactoryUser(ArtifactoryObject):
         """
         username = user.name
         self.get(username)
-        self._post(
-            f"api/{self._uri}/{username}",
-            json=user.model_dump(exclude={"lastLoggedIn", "realm"}),
-        )
+        self._post(f"api/{self._uri}/{username}", json=user.model_dump(exclude={"lastLoggedIn", "realm"}))
         logger.debug("User %s successfully updated", username)
         return self.get(username)
 

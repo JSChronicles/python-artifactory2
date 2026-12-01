@@ -32,11 +32,7 @@ class Checksums(BaseModel):
     @classmethod
     def generate(cls, file_: Path) -> Checksums:
         block_size: int = 65536
-        mapping = {
-            "md5": hashlib.md5,
-            "sha1": hashlib.sha1,
-            "sha256": hashlib.sha256,
-        }
+        mapping = {"md5": hashlib.md5, "sha1": hashlib.sha1, "sha256": hashlib.sha256}
         results = {}
 
         for algorithm, hashing_function in mapping.items():

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
-import urllib
+import urllib.parse
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Dict, List, Optional, Union
@@ -111,12 +111,9 @@ class ArtifactoryArtifact(ArtifactoryObject):
             if checksum_enabled:
                 headers["X-Checksum-Deploy"] = "true"
                 try:
-                    self._put(
-                        route=route,
-                        headers=headers,
-                    )
+                    self._put(route=route, headers=headers)
                 except requests.exceptions.HTTPError as error:
-                    if error.response.status_code == 404:
+                    if error.response is not None and error.response.status_code == 404:
                         message = (
                             f"Artifact {artifact_path} does not exist in Artifactory,"
                             f" content is expected to deploy by checksum"
@@ -177,8 +174,7 @@ class ArtifactoryArtifact(ArtifactoryObject):
         artifact_path_url = urllib.parse.quote(artifact_path)
         # Filter out keep-alive new chunks with a filter function
         return filter(
-            lambda chunk: chunk,
-            self._get(f"{artifact_path_url}", stream=True).iter_content(chunk_size=chunk_size),
+            lambda chunk: chunk, self._get(f"{artifact_path_url}", stream=True).iter_content(chunk_size=chunk_size)
         )
 
     def download(self, artifact_path: str, local_directory_path: str = ".") -> Path:
@@ -202,11 +198,7 @@ class ArtifactoryArtifact(ArtifactoryObject):
         return Path(local_directory_path).joinpath(basename)
 
     def list(
-        self,
-        artifact_path: str,
-        recursive: bool = True,
-        depth: Optional[int] = None,
-        list_folders: bool = True,
+        self, artifact_path: str, recursive: bool = True, depth: Optional[int] = None, list_folders: bool = True
     ) -> ArtifactListResponse:
         """
         Retrieve a list of files or a folders
@@ -220,10 +212,7 @@ class ArtifactoryArtifact(ArtifactoryObject):
         :return: A list of artifacts in Artifactory
         """
         try:
-            params = {
-                "deep": int(recursive),
-                "listFolders": int(list_folders),
-            }
+            params = {"deep": int(recursive), "listFolders": int(list_folders)}
             if depth is not None:
                 params.update(depth=depth)
             response = self._get(f"api/storage/{artifact_path}?list", params=params)
@@ -253,10 +242,7 @@ class ArtifactoryArtifact(ArtifactoryObject):
             properties = []
         artifact_path = artifact_path.lstrip("/")
         try:
-            response = self._get(
-                f"api/storage/{artifact_path}",
-                params={"properties": ",".join(properties)},
-            )
+            response = self._get(f"api/storage/{artifact_path}", params={"properties": ",".join(properties)})
             logger.debug("Artifact Properties successfully retrieved")
             return ArtifactPropertiesResponse(**response.json())
         except requests.exceptions.HTTPError as error:
@@ -266,10 +252,7 @@ class ArtifactoryArtifact(ArtifactoryObject):
             raise ArtifactoryError from error
 
     def set_properties(
-        self,
-        artifact_path: str,
-        properties: Dict[str, List[str]],
-        recursive: bool = True,
+        self, artifact_path: str, properties: Dict[str, List[str]], recursive: bool = True
     ) -> ArtifactPropertiesResponse:
         """
         :param artifact_path: Path to file or folder in Artifactory
@@ -283,11 +266,7 @@ class ArtifactoryArtifact(ArtifactoryObject):
         properties_param_str = self._format_properties(properties)
         try:
             self._put(
-                f"api/storage/{artifact_path}",
-                params={
-                    "recursive": int(recursive),
-                    "properties": properties_param_str,
-                },
+                f"api/storage/{artifact_path}", params={"recursive": int(recursive), "properties": properties_param_str}
             )
             logger.debug("Artifact Properties successfully set")
             return self.properties(artifact_path)
@@ -302,10 +281,7 @@ class ArtifactoryArtifact(ArtifactoryObject):
             raise ArtifactoryError from error
 
     def update_properties(
-        self,
-        artifact_path: str,
-        properties: Dict[str, List[str]],
-        recursive: bool = True,
+        self, artifact_path: str, properties: Dict[str, List[str]], recursive: bool = True
     ) -> ArtifactPropertiesResponse:
         """
         :param artifact_path: Path to file or folder in Artifactory

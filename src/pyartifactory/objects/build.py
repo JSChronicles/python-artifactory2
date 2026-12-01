@@ -36,9 +36,7 @@ class ArtifactoryBuild(ArtifactoryObject):
         :return: BuildRuns model object containing server response
         """
         try:
-            response = self._get(
-                f"api/{self._uri}/{build_name}",
-            )
+            response = self._get(f"api/{self._uri}/{build_name}")
             logger.debug("Build Runs successfully retrieved")
         except requests.exceptions.HTTPError as error:
             self._raise_exception(error)
@@ -46,10 +44,7 @@ class ArtifactoryBuild(ArtifactoryObject):
         return BuildRuns(**response.json())
 
     def get_build_info(
-        self,
-        build_name: str,
-        build_number: str,
-        properties: BuildProperties = BuildProperties(),
+        self, build_name: str, build_number: str, properties: BuildProperties = BuildProperties()
     ) -> BuildInfo:
         """
         :param build_name: Build name to be retrieved
@@ -59,9 +54,7 @@ class ArtifactoryBuild(ArtifactoryObject):
         :return: BuildInfo model object containing server response
         """
         try:
-            response = self._get(
-                f"api/{self._uri}/{build_name}/{build_number}{properties.to_query_string()}",
-            )
+            response = self._get(f"api/{self._uri}/{build_name}/{build_number}{properties.to_query_string()}")
             logger.debug("Build Info successfully retrieved")
         except requests.exceptions.HTTPError as error:
             self._raise_exception(error)
@@ -77,9 +70,7 @@ class ArtifactoryBuild(ArtifactoryObject):
                 # build does not exist, can be created here
                 self._put(f"api/{self._uri}", json=create_build_request.model_dump())
                 logging.debug(
-                    "Build %s in %s successfully created",
-                    create_build_request.number,
-                    create_build_request.name,
+                    "Build %s in %s successfully created", create_build_request.number, create_build_request.name
                 )
             except requests.exceptions.HTTPError as error:
                 self._raise_exception(error)
@@ -88,10 +79,7 @@ class ArtifactoryBuild(ArtifactoryObject):
             raise ArtifactoryError(f"Build {create_build_request.number} in {create_build_request.name} already exists")
 
     def promote_build(
-        self,
-        build_name: str,
-        build_number: str,
-        promotion_request: BuildPromotionRequest,
+        self, build_name: str, build_number: str, promotion_request: BuildPromotionRequest
     ) -> BuildPromotionResult:
         """
         :param build_name: Build name to be promoted
@@ -100,16 +88,13 @@ class ArtifactoryBuild(ArtifactoryObject):
         :return: BuildPromotionResponse containing server response
         """
         try:
-            self._get(
-                f"api/{self._uri}/{build_name}/{build_number}",
-            )
+            self._get(f"api/{self._uri}/{build_name}/{build_number}")
         except requests.exceptions.HTTPError as error:
             self._raise_exception(error)
         else:
             try:
                 response = self._post(
-                    f"api/{self._uri}/promote/{build_name}/{build_number}",
-                    json=promotion_request.model_dump(),
+                    f"api/{self._uri}/promote/{build_name}/{build_number}", json=promotion_request.model_dump()
                 )
                 logging.debug(
                     "Build %s in %s promoted from %s to %s",
@@ -139,9 +124,7 @@ class ArtifactoryBuild(ArtifactoryObject):
         try:
             if delete_build.buildNumbers:
                 for _build_number in delete_build.buildNumbers:
-                    self._get(
-                        f"api/{self._uri}/{delete_build.buildName}/{_build_number}",
-                    )
+                    self._get(f"api/{self._uri}/{delete_build.buildName}/{_build_number}")
                 # all build numbers exist
 
             self._post(f"api/{self._uri}/delete", json=delete_build.model_dump())
@@ -160,9 +143,7 @@ class ArtifactoryBuild(ArtifactoryObject):
         :return: None
         """
         try:
-            self._get(
-                f"api/{self._uri}/{build_name}",
-            )
+            self._get(f"api/{self._uri}/{build_name}")
         except requests.exceptions.HTTPError as error:
             self._raise_exception(error)
         else:
@@ -180,9 +161,7 @@ class ArtifactoryBuild(ArtifactoryObject):
         :return: BuildDiffResponse model object containing server response
         """
         try:
-            response = self._get(
-                f"api/{self._uri}/{build_name}/{build_number}?diff={older_build_number}",
-            )
+            response = self._get(f"api/{self._uri}/{build_name}/{build_number}?diff={older_build_number}")
             logger.debug("Build Diff successfully retrieved between %s and %s", build_number, older_build_number)
         except requests.exceptions.HTTPError as error:
             self._raise_exception(error)

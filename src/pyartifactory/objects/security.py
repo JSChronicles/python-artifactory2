@@ -25,11 +25,7 @@ class ArtifactorySecurity(ArtifactoryObject):
         return PasswordModel(**response.json())
 
     def create_access_token(
-        self,
-        user_name: str,
-        expires_in: int = 3600,
-        refreshable: bool = False,
-        scope: str = "applied-permissions/user",
+        self, user_name: str, expires_in: int = 3600, refreshable: bool = False, scope: str = "applied-permissions/user"
     ) -> AccessTokenModel:
         """
         Creates an access token.
@@ -56,9 +52,7 @@ class ArtifactorySecurity(ArtifactoryObject):
         """
 
         response = self._delete(
-            f"access/api/v1/{self._tokens_uri}/revoke",
-            data={"token": token},
-            raise_for_status=False,
+            f"access/api/v1/{self._tokens_uri}/revoke", data={"token": token}, raise_for_status=False
         )
         if response.ok:
             logger.debug("Token revoked successfully, or token did not exist")

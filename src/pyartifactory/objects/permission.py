@@ -26,18 +26,10 @@ class ArtifactoryPermission(ArtifactoryObject):
             self._uri = "security/permissions"
 
     @overload
-    def create(
-        self,
-        permission: Permission,
-    ) -> Permission:
-        ...
+    def create(self, permission: Permission) -> Permission: ...
 
     @overload
-    def create(
-        self,
-        permission: PermissionV2,
-    ) -> PermissionV2:
-        ...
+    def create(self, permission: PermissionV2) -> PermissionV2: ...
 
     def create(self, permission: AnyPermission) -> AnyPermission:
         """
@@ -51,10 +43,7 @@ class ArtifactoryPermission(ArtifactoryObject):
             logger.debug("Permission %s already exists", permission_name)
             raise PermissionAlreadyExistsError(f"Permission {permission_name} already exists")
         except PermissionNotFoundError:
-            self._put(
-                f"api/{self._uri}/{permission_name}",
-                json=permission.model_dump(by_alias=True),
-            )
+            self._put(f"api/{self._uri}/{permission_name}", json=permission.model_dump(by_alias=True))
             logger.debug("Permission %s successfully created", permission_name)
             return self.get(permission_name)
 
@@ -87,12 +76,10 @@ class ArtifactoryPermission(ArtifactoryObject):
         return [SimplePermission(**permission) for permission in response.json()]
 
     @overload
-    def update(self, permission: Permission) -> Permission:
-        ...
+    def update(self, permission: Permission) -> Permission: ...
 
     @overload
-    def update(self, permission: PermissionV2) -> PermissionV2:
-        ...
+    def update(self, permission: PermissionV2) -> PermissionV2: ...
 
     def update(self, permission: AnyPermission) -> AnyPermission:
         """
@@ -101,10 +88,7 @@ class ArtifactoryPermission(ArtifactoryObject):
         :return: Permission v2 or v1
         """
         permission_name = permission.name
-        self._put(
-            f"api/{self._uri}/{permission_name}",
-            json=permission.model_dump(by_alias=True),
-        )
+        self._put(f"api/{self._uri}/{permission_name}", json=permission.model_dump(by_alias=True))
         logger.debug("Permission %s successfully updated", permission_name)
         return self.get(permission_name)
 

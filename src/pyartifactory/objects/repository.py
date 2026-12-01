@@ -61,7 +61,7 @@ class ArtifactoryRepository(ArtifactoryObject):
             else:
                 # this should never happen and is a missing repotype in the library
                 raise ArtifactoryError(
-                    f"Unknown repository type found in response: {rclass}. Please report this issue.",
+                    f"Unknown repository type found in response: {rclass}. Please report this issue."
                 )
         except requests.exceptions.HTTPError as error:
             http_response: Union[Response, None] = error.response
@@ -71,25 +71,18 @@ class ArtifactoryRepository(ArtifactoryObject):
             raise ArtifactoryError from error
 
     @overload
-    def create_repo(self, repo: LocalRepository) -> LocalRepositoryResponse:
-        ...
+    def create_repo(self, repo: LocalRepository) -> LocalRepositoryResponse: ...
 
     @overload
-    def create_repo(self, repo: VirtualRepository) -> VirtualRepositoryResponse:
-        ...
+    def create_repo(self, repo: VirtualRepository) -> VirtualRepositoryResponse: ...
 
     @overload
-    def create_repo(self, repo: RemoteRepository) -> RemoteRepositoryResponse:
-        ...
+    def create_repo(self, repo: RemoteRepository) -> RemoteRepositoryResponse: ...
 
     @overload
-    def create_repo(self, repo: FederatedRepository) -> FederatedRepositoryResponse:
-        ...
+    def create_repo(self, repo: FederatedRepository) -> FederatedRepositoryResponse: ...
 
-    def create_repo(
-        self,
-        repo: AnyRepository,
-    ) -> AnyRepositoryResponse:
+    def create_repo(self, repo: AnyRepository) -> AnyRepositoryResponse:
         """
         Creates a local, virtual, remote or federated repository
         :param repo: Either a local, virtual, remote or federated repository
@@ -103,34 +96,23 @@ class ArtifactoryRepository(ArtifactoryObject):
             raise RepositoryAlreadyExistsError(f"Repository {repo_name} already exists")
         except RepositoryNotFoundError:
             data = json.dumps(repo.model_dump(), default=custom_encoder)
-            self._put(
-                f"api/{self._uri}/{repo_name}",
-                headers={"Content-Type": "application/json"},
-                data=data,
-            )
+            self._put(f"api/{self._uri}/{repo_name}", headers={"Content-Type": "application/json"}, data=data)
             logger.debug("Repository %s successfully created", repo_name)
             return self.get_repo(repo_name)
 
     @overload
-    def update_repo(self, repo: LocalRepository) -> LocalRepositoryResponse:
-        ...
+    def update_repo(self, repo: LocalRepository) -> LocalRepositoryResponse: ...
 
     @overload
-    def update_repo(self, repo: VirtualRepository) -> VirtualRepositoryResponse:
-        ...
+    def update_repo(self, repo: VirtualRepository) -> VirtualRepositoryResponse: ...
 
     @overload
-    def update_repo(self, repo: RemoteRepository) -> RemoteRepositoryResponse:
-        ...
+    def update_repo(self, repo: RemoteRepository) -> RemoteRepositoryResponse: ...
 
     @overload
-    def update_repo(self, repo: FederatedRepository) -> FederatedRepositoryResponse:
-        ...
+    def update_repo(self, repo: FederatedRepository) -> FederatedRepositoryResponse: ...
 
-    def update_repo(
-        self,
-        repo: AnyRepository,
-    ) -> AnyRepositoryResponse:
+    def update_repo(self, repo: AnyRepository) -> AnyRepositoryResponse:
         """
         Updates a local, virtual or remote repository
         :param repo: Either a local, virtual or remote repository
@@ -141,11 +123,7 @@ class ArtifactoryRepository(ArtifactoryObject):
 
         repo_dict = json.dumps(repo.model_dump(exclude_unset=True), default=custom_encoder)
 
-        self._post(
-            f"api/{self._uri}/{repo_name}",
-            headers={"Content-Type": "application/json"},
-            data=repo_dict,
-        )
+        self._post(f"api/{self._uri}/{repo_name}", headers={"Content-Type": "application/json"}, data=repo_dict)
         logger.debug("Repository %s successfully updated", repo_name)
         return self.get_repo(repo_name)
 

@@ -49,10 +49,7 @@ from .repository import (
 from .user import BaseUserModel, NewUser, SimpleUser, User, UserResponse
 
 AnyRepositoryResponse = Union[
-    LocalRepositoryResponse,
-    VirtualRepositoryResponse,
-    RemoteRepositoryResponse,
-    FederatedRepositoryResponse,
+    LocalRepositoryResponse, VirtualRepositoryResponse, RemoteRepositoryResponse, FederatedRepositoryResponse
 ]
 
 AnyRepository = Union[LocalRepository, VirtualRepository, RemoteRepository, FederatedRepository]
