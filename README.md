@@ -28,7 +28,7 @@
 </div>
 
 
-`PyArtifactory2` is a Python library to access the [Artifactory REST API](https://www.jfrog.com/confluence/display/RTF/Artifactory+REST+API). The distribution is installed as `pyartifactory2` and imported as `pyartifactory`.
+`PyArtifactory2` is a Python library to access the [Artifactory REST API](https://www.jfrog.com/confluence/display/RTF/Artifactory+REST+API). The distribution is installed as `PyArtifactory2` and imported as `pyartifactory`.
 
 This library enables you to manage Artifactory resources such as users, groups, permissions, repositories, artifacts and access tokens in your applications. It uses modern Python 3.14+ type hints.
 
@@ -99,7 +99,7 @@ This library enables you to manage Artifactory resources such as users, groups, 
 ## Install
 
 ```python
-pip install pyartifactory2
+pip install PyArtifactory2
 ```
 
 ## Versioning
