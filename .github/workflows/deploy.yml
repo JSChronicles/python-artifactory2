@@ -1,0 +1,39 @@
+name: Deploy Python Package
+
+on:
+  release:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+
+      - name: Build
+        run: uv build
+
+      - name: Smoke test wheel
+        shell: bash
+        run: |
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          if (( ${#wheels[@]} != 1 )); then
+            echo "::error::expected exactly one wheel in dist, found ${#wheels[@]}"
+            exit 1
+          fi
+          uv run --isolated --no-project --python 3.14 --with "${wheels[0]}" \
+            python -c "import pyartifactory; print(pyartifactory.__version__)"
+
+      - name: Publish
+        env:
+          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
+        run: uv publish
