@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v0.2.1 (2026-12-01)
+
+### Bug Fixes
+
+- **ci**: Repair Python test workflow
+  ([`3c3b155`](https://github.com/JSChronicles/python-artifactory2/commit/3c3b155ccb72b045e32072e3a88bfa0719199c99516c13418cdb95453586011d))
+
+
 ## v0.2.0 (2026-12-01)
 
 ### Bug Fixes
