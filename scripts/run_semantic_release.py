@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importlib import import_module
 import re
 
 _COMMIT_SHA_PATTERN = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
@@ -38,24 +39,22 @@ def _set_commit_sha(instance: object, value: str) -> None:
 
 def install_commit_sha_compatibility() -> None:
     """Allow semantic-release GitHub outputs to contain SHA-256 object IDs."""
-    from semantic_release.cli.github_actions_output import VersionGitHubActionsOutput
+    output_module = import_module("semantic_release.cli.github_actions_output")
+    output_type = getattr(output_module, "VersionGitHubActionsOutput")
 
-    commit_sha_property = VersionGitHubActionsOutput.commit_sha
+    commit_sha_property = output_type.commit_sha
     if not isinstance(commit_sha_property, property):
         raise RuntimeError("semantic-release commit_sha output is not a property")
 
-    setattr(
-        VersionGitHubActionsOutput,
-        "commit_sha",
-        commit_sha_property.setter(_set_commit_sha),
-    )
+    setattr(output_type, "commit_sha", commit_sha_property.setter(_set_commit_sha))
 
 
 def main() -> None:
     """Patch semantic-release's SHA validator and invoke its CLI."""
     install_commit_sha_compatibility()
 
-    from semantic_release.__main__ import main as semantic_release_main
+    release_module = import_module("semantic_release.__main__")
+    semantic_release_main = getattr(release_module, "main")
 
     semantic_release_main()
 
