@@ -1,12 +1,12 @@
 repos:
 - repo: https://github.com/astral-sh/uv-pre-commit
   # uv version.
-  rev: 00eaed0068329eb6ca6bcb8de7b46c372d8d1c19 # 0.13.9
+  rev: 9c045ec19dc98040ec6b39dc18b1939e9640187a # 0.14.0
   hooks:
     - id: uv-lock
 - repo: https://github.com/astral-sh/ruff-pre-commit
   # Ruff version.
-  rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # v0.17.6
+  rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # v0.17.8
   hooks:
     # Run the linter. https://docs.astral.sh/ruff/linter/
     - id: ruff-check
